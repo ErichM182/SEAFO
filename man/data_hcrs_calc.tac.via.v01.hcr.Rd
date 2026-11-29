@@ -4,7 +4,16 @@
 \alias{data_hcrs_calc.tac.via.v01.hcr}
 \title{Calculate TAC via v01 HCR}
 \usage{
-data_hcrs_calc.tac.via.v01.hcr(dfRawCPUEs = NULL, sbComputeSlope = FALSE)
+data_hcrs_calc.tac.via.v01.hcr(
+  dfRawCPUEs = NULL,
+  sbComputeSlope = FALSE,
+  ssVarCatch = "Catch_t",
+  ssVarEffort = "Effort_pots",
+  ssVarYear = "Years",
+  snSlopeCPUE = -0.0026871,
+  sbPrintPlots = TRUE,
+  vsPlotTitles = c("Plot01", "Plot02")
+)
 }
 \arguments{
 \item{ssFuncName}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that specifies
@@ -67,26 +76,26 @@ to signify more responsive management action. \if{html}{\out{<br>}} \if{html}{\o
 }
 
 The function operates in two modes: \if{html}{\out{<br>}}
-\itemize{
-\item \verb{MODE 1 | Advanced Mode}: 1A - the user provides an input data frame (via \code{dfRawCPUEs}) to the
-function containing the raw (i.e. complete & unprocessed set-by-set) catch and effort data; 1B -
+\enumerate{
+\item \verb{Basic Mode}: 1A - the user simply provides the CPUE slope value (via \code{snSlopeCPUE}) to the
+function and runs the function. The function calculates the TAC, returns it an outptu and prints
+the result to the R console as well.
 the user defines the \code{catch}, \code{effort} & \code{year} variable names of the input data frame via
-\code{ssVarCatch}, \code{ssVarEffort} & \code{ssVarYear}, respectively; 1C - the user sets the \code{sbComputeSlope}
+\item \verb{Advanced Mode}: 2A - the user provides an input data frame (via \code{dfRawCPUEs}) to the
+function containing the raw (i.e. complete & unprocessed set-by-set) catch and effort data; 2B -
+the user defines the \code{catch}, \code{effort} & \code{year} variable names of the input data frame via
+\code{ssVarCatch}, \code{ssVarEffort} & \code{ssVarYear}, respectively; 2C - the user sets the \code{sbComputeSlope}
 function argument to a value of \code{TRUE} and runs the function. The function will then: 1. compile
 the annually aggregated CPUE results for the entire \code{ssVarYear} series provided; 2. calculate the
 slope on the tail-end <i.e. terminal five fishing years> of the time series, and 3. run the HCR
 calculation using the computed CPUE slope value. In \verb{Advanced Mode} the function also compiles &
 outputs (returns) two plots: \if{html}{\out{<br>}}
-\if{html}{\out{<t>}} 1. CPUE Plot: the computed CPUE series (with optional trend line across terminal five fishing
-years of plot); and \if{html}{\out{<br>}}
-\if{html}{\out{<t>}} 2. HCR Plot: the computed HCR slope (terminal five fishing year CPUEs) with slope statistics.
 }
+\itemize{
+\item CPUE Plot: the computed CPUE series (with optional trend line across terminal five fishing
+\if{html}{\out{<t>}} years of plot); and \if{html}{\out{<br>}}
+\item HCR Plot: the computed HCR slope (terminal five fishing year CPUEs) with slope statistics.
 }
-\details{
-The CELN is an ABSOLUTE code-editor line number only while the target function carries a
-source reference (\code{srcref}) - i.e. under \code{devtools::load_all()}, or for an install performed
-with \verb{R CMD INSTALL --with-keep.source}. Without it the line number is relative to the
-de-parsed function body, and a warning is raised instead of silently returning it.
 }
 \examples{
 ### Easily debug custom R function code with this <cool> helper function ...
@@ -95,76 +104,6 @@ library(SEAFO)   # <- Ensures the `SEAFO` library is <already> installed locally
 
 
 ### Use with any custom R function as follows ...
-"my.custom.r.func" <- function(x=7, y=3, z=28) {
-
-  RCT_TAG_FUNC_ID <- "my.custom.r.func";  # <- ALWAYS TAG (ID) Custom R Functions accordingly !!!
-
-  valSUM <- sum(x, y, z);
-  cat(
-    paste0(
-      " \u279C ", RCT_TAG_FUNC_ID, " " ,
-      SEAFO::code_editor.fetch.celn(
-        RCT_TAG_FUNC_ID,   # <- Provide the Function ID (tag) for the Custom R Function ...
-        TRUE,              # <- <force> Run function even if DEBUG tracking is not activated !!!
-        1L                 # <- Define the call order <call sequence> for the
-      ),                   #    `code_editor.fetch.celn()` function calls inside the custom
-                           #    function code. This is the 1st time the
-                           #    `code_editor.fetch.celn()` function is called inside this custom
-                           #    function so the `siCallIndex` value here should == `1L`.
-      " | Summed all 3 input values < result: ", valSUM," > !!! \n"
-    )
-  );
-
-  valMEAN <- mean(x, y, z);
-  cat(
-    paste0(
-      " \u279C ", RCT_TAG_FUNC_ID, " " ,
-      SEAFO::code_editor.fetch.celn(
-        RCT_TAG_FUNC_ID,   # <- Provide the Function ID (tag) for the Custom R Function ...
-        TRUE,              # <- <force> Run function even if DEBUG tracking is not activated !!!
-        2L                 # <- Define the call order <call sequence> for the
-      ),                   #    `code_editor.fetch.celn()` function calls inside the custom
-                           #    function code. This is the 2nd time `code_editor.fetch.celn()`
-                           #    function is called inside this custom function so the
-                           #    `siCallIndex` value here should == `2L`.
-      " | Averaged the 3 input values < result: ", round(valMEAN, 1)," > !!! \n"
-    )
-  );
-
-  # Notify function's SUCCESSFUL COMPLETION ( <- is only needed for code illustration) ...
-  cat(
-    paste0(
-      " \u279C ", RCT_TAG_FUNC_ID, " " ,
-      SEAFO::code_editor.fetch.celn(
-        RCT_TAG_FUNC_ID,   # <- Provide the Function ID (tag) for the Custom R Function ...
-        TRUE,              # <- <force> Run function even if DEBUG tracking is not activated !!!
-        3L                 # <- Define the call order <call sequence> for the
-      ),                   #    `code_editor.fetch.celn()` function calls inside the custom
-                           #    function code. This is the 3rd time the
-                           #    `code_editor.fetch.celn()` function is called inside this custom
-                           #    function so the `siCallIndex` value here should == `3L`.
-      " | CUSTOM R-FUNC `", tolower(RCT_TAG_FUNC_ID), "()` SUCESSFULLY EXECUTED !!! \n\n"
-    )
-  );
-
-  return(
-    list("SUM" = valSUM, "MEAN" = valMEAN)
-  );
-}
-
-## Execute the custom R Function ...
-my.custom.r.func()
-
-## Outputs from "my.custom.r.func()" should be as follows ...
-# ➜ my.custom.r.func 9 | Summed all 3 input values < result: 38 > !!!
-# ➜ my.custom.r.func 24 | Averaged the 3 input values < result: 12.7 > !!!
-# ➜ my.custom.r.func 39 | CUSTOM R-FUNC `my.custom.r.func()` SUCESSFULLY EXECUTED !!!
-
-# $SUM
-# [1] 38
-
-# $MEAN
-# [1] 12.66667
 
 
 }
