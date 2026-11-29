@@ -16,89 +16,190 @@
 #' scalar, and applying this scalar to the current TAC (alongside a magnifier) to determine the TAC
 #' for the subsequent year. <br> <br>
 #'
-#' \out{<u>Formula</u>:} `TACy+1 = TACy * (1 + lambda * slope)` <br>
+#' **Formula**: `TACy+1 = TACy * (1 + lambda * slope)` <br>
 #' - If slope is zero or positive then lambda fixed to a value of 1
 #' (`slope >= 0 ... lambda == 1`). <br>
 #' - If slope is negative then lambda fixed to a value of 2 (`slope < 0 ... lambda == 2`)
 #' to signify more responsive management action. <br> <br>
 #'
 #' The function operates in two modes: <br>
-#' 1. `Basic Mode`: 1A - the user simply provides the CPUE slope value (via `snSlopeCPUE`) to the
-#' function and runs the function. The function calculates the TAC, returns it an outptu and prints
-#' the result to the R console as well.
-#' the user defines the `catch`, `effort` & `year` variable names of the input data frame via
-#' 2. `Advanced Mode`: 2A - the user provides an input data frame (via `dfRawCPUEs`) to the
-#' function containing the raw (i.e. complete & unprocessed set-by-set) catch and effort data; 2B -
-#' the user defines the `catch`, `effort` & `year` variable names of the input data frame via
-#' `ssVarCatch`, `ssVarEffort` & `ssVarYear`, respectively; 2C - the user sets the `sbComputeSlope`
-#' function argument to a value of `TRUE` and runs the function. The function will then: 1. compile
-#' the annually aggregated CPUE results for the entire `ssVarYear` series provided; 2. calculate the
-#' slope on the tail-end <i.e. terminal five fishing years> of the time series, and 3. run the HCR
-#' calculation using the computed CPUE slope value. In `Advanced Mode` the function also compiles &
-#' outputs (returns) two plots: <br>
-#' - CPUE Plot: the computed CPUE series (with optional trend line across terminal five fishing
-#'               <t> years of plot); and <br>
-#' - HCR Plot: the computed HCR slope (terminal five fishing year CPUEs) with slope statistics.
+#' 1. `Basic Mode` (`sbComputeSlope = FALSE`): 1A - the user provides the CPUE slope value (via
+#'    `snSlopeCPUE`) and the current TAC (via `snTACy`) and runs the function. The function applies
+#'    the v01 HCR to that slope, returns the result as an output and prints the result to the R
+#'    console as well. <br>
+#' 2. `Advanced Mode` (`sbComputeSlope = TRUE`): 2A - the user provides an input data frame (via
+#'    `dfRawCPUEs`) containing the raw (i.e. complete & unprocessed set-by-set) catch and effort
+#'    data; 2B - the user defines the `catch`, `effort` & `year` variable names of the input data
+#'    frame via `ssVarCatch`, `ssVarEffort` & `ssVarYear`, respectively; 2C - the user sets the
+#'    `sbComputeSlope` function argument to a value of `TRUE` and runs the function. The function
+#'    will then: 1. compile the annually aggregated CPUE results for the entire `ssVarYear` series
+#'    provided; 2. calculate the slope on the tail-end (i.e. terminal five fishing years) of the
+#'    time series, and 3. run the HCR calculation using the computed CPUE slope value. In
+#'    `Advanced Mode` the function also compiles & outputs (returns) two plots: <br>
+#'    - CPUE Plot: the computed CPUE series (with optional trend line across terminal five fishing
+#'      years of plot); and <br>
+#'    - HCR Plot: the computed HCR slope (terminal five fishing year CPUEs) with slope statistics.
 #'
 #'
-#' @param ssFuncName ([character]) a String or Text (i.e. [character] [vector]) value that specifies
-#'                   the Function Identifier (i.e. name) where the R Code Search or Function ID
-#'                   look-up should be conducted (i.e. directed at). The look-up is NOT case
-#'                   sensitive - both this value and the R function name are case-folded.
-#' @param sbRunByForce ([logical]) a Boolean value that specifies whether the function must execute
-#'                     its standard code logic even if the R Project Development DEBUG tracker (
-#'                     `RCT_IS_DEBUG_RT_MODE_`) was activated (i.e. found in the call stack & set to
-#'                     a value of `TRUE`) or not (default: `FALSE`).
-#' @param siCallIndex ([integer]) an Integer value that defines the "Call Index" or "Call Sequence"
-#'                    in the localized (function <internal>) call stack in reference to when (i.e.
-#'                    in which order) the `code_editor.fetch.celn()` function was called (i.e. from
-#'                    inside a function). An index that exceeds the number of
-#'                    `code_editor.fetch.celn()` calls found in the target function returns
-#'                    `NA_integer_` (it is never an error).
-#' @param sbUseAlias ([logical]) a Boolean value that specifies whether the function should use the
-#'                   standard `code_editor.fetch.celn()` function identifier or not (default:
-#'                   `FALSE`). If set to `TRUE` the function will NOT search for the standard
-#'                   `code_editor.fetch.celn(` text, but rather for the exact text supplied via the
-#'                   `ssAliasValue` function argument (e.g. `rasSeafoFetchCELN(`).
-#' @param ssAliasValue ([character]) a String or Text (i.e. [character] [vector]) value that
-#'                     specifies the alias (i.e. re-assigned function identifier) of the default or
-#'                     standard `code_editor.fetch.celn()` function identifier to search for in the
-#'                     R function <internal> code. This value IS a Regular Expression (it is passed
-#'                     to `grep()`), so a literal opening bracket must be backslash-escaped.
+#' @details
+#' ### Annual CPUE aggregation (`Advanced Mode`)
+#' The raw set-by-set data supplied via `dfRawCPUEs` is aggregated to one record per value of
+#' `ssVarYear`, and the CPUE of each fishing year is computed as the *ratio of totals*
+#' (i.e. `sum(catch) / sum(effort)` for that year), not as the mean of the set-level ratios. A
+#' year whose summed effort is zero - or whose summed effort is `NA` - yields an `NA` CPUE, and
+#' such years are excluded from the trend fit but still appear in the returned `CPUE_TABLE`. The
+#' values of `ssVarYear` must be numeric (or numeric-coercible), because the HCR slope is a slope
+#' *per year* and a non-numeric year axis would make it a slope per position in the series.
+#'
+#' ### Terminal-five rule
+#' The v01 HCR defines the slope over the *five most recent* fishing years. The slope is therefore
+#' fitted (by ordinary least squares) to the terminal `min(5, n)` rows of the aggregated CPUE
+#' series. When fewer than five fishing years are available all of them are used and a [warning] is
+#' raised; fewer than two usable terminal years is an error and the function returns `NULL`.
+#'
+#' ### The current TAC (`TACy`)
+#' The formula needs a base TAC, supplied through `snTACy`. When `snTACy` is `NULL` the function
+#' falls back to the *total catch of the terminal fishing year* in `dfRawCPUEs` (the standard
+#' data-limited proxy for the TAC in force), and records that choice in the `TAC_Y_SOURCE`
+#' component of the result. When neither a `snTACy` value nor catch data is available (i.e. a
+#' `Basic Mode` call that supplies only a slope) the HCR scalar is still computed and returned, but
+#' `TAC_Y` and `TAC_Y1` are returned as `NA_real_` and the console note says so. No cap is applied
+#' to the year-on-year change, so a strongly negative slope can produce a non-positive multiplier
+#' (and hence a non-positive TAC); that situation is reported with a [warning].
+#'
+#' ### Plots (`Advanced Mode`)
+#' When `sbPrintPlots = TRUE` two plots are drawn to the active graphics device: the *CPUE Plot*
+#' (the full aggregated CPUE series as points, overlaid with a dashed trend line spanning only the
+#' terminal five years) and the *HCR Plot* (the terminal-five CPUEs with the fitted trend line and
+#' the slope, lambda, multiplier, R-squared, `TACy` and `TACy+1` statistics in the legend). The
+#' data behind both plots is returned in `CPUE_TABLE` and `CPUE_TERMINAL` so that either can be
+#' reproduced or customised. `ssColorPoints` colours the observed CPUE points and `ssColorLine`
+#' colours the fitted trend line; `vsPlotTitles[1]` and `vsPlotTitles[2]` title the two plots and
+#' `ssLabelAxisX` / `ssLabelAxisY` label their axes.
+#'
+#'
+#' @param dfRawCPUEs ([data.frame]) a [data.frame] that holds the raw (i.e. complete & unprocessed
+#'                   set-by-set) catch and effort data used by `Advanced Mode`. It must contain at
+#'                   least the three columns named by `ssVarCatch`, `ssVarEffort` and `ssVarYear`.
+#'                   It is ignored in `Basic Mode` (default: `NULL`).
+#' @param sbComputeSlope ([logical]) a Boolean value that selects the operating mode. When `FALSE`
+#'                       the function runs in `Basic Mode` and applies the CPUE slope handed to it
+#'                       via `snSlopeCPUE`; when `TRUE` it runs in `Advanced Mode` and derives the
+#'                       slope from `dfRawCPUEs` (default: `FALSE`).
+#' @param ssVarCatch ([character]) a String or Text (i.e. [character] [vector]) value that specifies
+#'                   the name of the `catch` variable (column) in `dfRawCPUEs` (default:
+#'                   `"Catch_t"`). Only used in `Advanced Mode`.
+#' @param ssVarEffort ([character]) a String or Text (i.e. [character] [vector]) value that
+#'                    specifies the name of the `effort` variable (column) in `dfRawCPUEs` (default:
+#'                    `"Effort_pots"`). Only used in `Advanced Mode`.
+#' @param ssVarYear ([character]) a String or Text (i.e. [character] [vector]) value that specifies
+#'                  the name of the `year` variable (column) in `dfRawCPUEs`. Its values must be
+#'                  numeric or numeric-coercible (default: `"Years"`). Only used in `Advanced Mode`.
+#' @param snTACy ([numeric]) a Numeric value that specifies the current TAC (i.e. `TACy`, the TAC in
+#'              force for the terminal year of the series) to which the HCR scalar is applied. When
+#'              set to `NULL` the function falls back to the total catch of the terminal fishing
+#'              year in `dfRawCPUEs`, when that data is available (default: `NULL`).
+#' @param snSlopeCPUE ([numeric]) a Numeric value that specifies the CPUE slope to which the v01 HCR
+#'                    is applied in `Basic Mode` (default: `-0.0026871`). This value is ignored in
+#'                    `Advanced Mode`, where the slope is computed from `dfRawCPUEs`.
+#' @param sbPrintPlots ([logical]) a Boolean value that specifies whether the two `Advanced Mode`
+#'                     plots (i.e. the CPUE Plot and the HCR Plot) should be drawn to the active
+#'                     graphics device (default: `TRUE`).
+#' @param vsPlotTitles ([character]) a Text (i.e. [character] [vector]) value that specifies the
+#'                    titles of the CPUE Plot (`vsPlotTitles[1]`) and the HCR Plot
+#'                    (`vsPlotTitles[2]`). A single value is used to derive both titles (default:
+#'                    `c("Plot01", "Plot02")`).
+#' @param ssColorPoints ([character]) a String or Text (i.e. [character] [vector]) value that
+#'                     specifies the colour of the observed CPUE points on both plots (default:
+#'                     `"black"`).
+#' @param ssColorLine ([character]) a String or Text (i.e. [character] [vector]) value that
+#'                   specifies the colour of the fitted CPUE trend line on both plots (default:
+#'                   `"black"`).
+#' @param ssLabelAxisY ([character]) a String or Text (i.e. [character] [vector]) value that
+#'                    specifies the label of the Y axis on both plots (default: `"Catch (t)"`).
+#' @param ssLabelAxisX ([character]) a String or Text (i.e. [character] [vector]) value that
+#'                    specifies the label of the X axis on both plots (default: `"Years"`).
 #'
 #'
 #' @returns
-#' * A single [integer] value - the Code Editor Line Number (CELN) - when `ssFuncName` is found
-#'   and `siCallIndex` is within range.
-#' * `NA_integer_`, with a [warning], when the target function is not found, when `siCallIndex`
-#'   exceeds the number of `code_editor.fetch.celn()` calls it contains, or when an arg is invalid.
-#' * `NULL` (invisibly) when the function is neither in DEBUG mode nor forced via
-#'   `sbRunByForce = TRUE` - in that case no search is performed at all.
+#' A named [list] (returned visibly) holding the complete v01 HCR computation:
+#' * `FUNCTION_ID` / `MODE` - the function identifier and the operating mode (`"Basic"` or
+#'   `"Advanced"`) that was used;
+#' * `SLOPE_CPUE` / `LAMBDA` / `MULTIPLIER` - the CPUE slope applied, the "magnifier" (i.e. `1` for
+#'   a non-negative slope, `2` for a negative slope) and the resulting HCR scalar
+#'   (i.e. `1 + lambda * slope`);
+#' * `TAC_Y` / `TAC_Y1` / `TAC_Y_SOURCE` - the base TAC, the subsequent-year TAC (i.e.
+#'   `TAC_Y * MULTIPLIER`) and where the base TAC came from (`"USER-SUPPLIED"`, `"TERMINAL-YEAR
+#'   CATCH"` or `"NONE"`);
+#' * `YEARS_TERMINAL` / `CPUE_TABLE` / `CPUE_TERMINAL` - the fishing years used for the slope, the
+#'   full annually aggregated CPUE table and its terminal-five subset (both are `NULL` in
+#'   `Basic Mode`);
+#' * `SLOPE_STATS` - a [list] with the number of points fitted (`N`), the coefficient of
+#'   determination (`R2`), the standard error of the slope (`SE`) and its p-value (`PVALUE`).
+#'
+#' The function also prints a one-line summary to the active R console (via
+#' [SEAFO::info.post.note()]), and returns `NULL` invisibly - after raising a [warning] - when a
+#' required argument is invalid (e.g. `sbComputeSlope = TRUE` without a usable `dfRawCPUEs`).
 #'
 #'
 #' @examples
-#' ### Easily debug custom R function code with this <cool> helper function ...
+#' \dontrun{
+#' ### BASIC MODE: apply the v01 HCR to a KNOWN CPUE slope ...
 #' library(SEAFO)   # <- Ensures the `SEAFO` library is <already> installed locally.
 #'
+#' SEAFO::data_hcrs_calc.tac.via.v01.hcr(
+#'   snSlopeCPUE = -0.0026871,   # <- The CPUE slope (negative -> lambda == 2) ...
+#'   snTACy      = 2500          # <- The current TAC (t) -> TAC(y+1) = 2486.56 t !!!
+#' )
 #'
 #'
-#' ### Use with any custom R function as follows ...
+#' ### BASIC MODE with only a slope: the HCR scalar is returned, TACy/TACy+1 are NA ...
+#' SEAFO::data_hcrs_calc.tac.via.v01.hcr(snSlopeCPUE = 0.004)
+#'
+#'
+#' ### ADVANCED MODE: derive the slope from the packaged demonstration CPUE data ...
+#' ### (NB: the demonstration file has no `Effort_pots` column, so the effort column is
+#' ###  mapped onto the number of hooks - replace it with your own effort variable.)
+#' dfCPUE <- utils::read.csv("data/dfSEAFO_GPS_CPUE.csv")
+#' dfCPUE$Effort_hooks <- 1   # <- Stand-in effort so that the example runs end-to-end !!!
+#'
+#' coHCR <- SEAFO::data_hcrs_calc.tac.via.v01.hcr(
+#'   dfRawCPUEs     = dfCPUE,
+#'   sbComputeSlope = TRUE,
+#'   ssVarCatch     = "Total Catch Weight kg",
+#'   ssVarEffort    = "Effort_hooks",
+#'   ssVarYear      = "Year",
+#'   snTACy         = 2500,                       # <- Current TAC (t) ...
+#'   vsPlotTitles   = c("CPUE series", "HCR slope"),
+#'   ssLabelAxisY   = "CPUE (kg per hook)"
+#' )
+#' coHCR$SLOPE_CPUE     # <- The slope fitted to the terminal five fishing years ...
+#' coHCR$MULTIPLIER     # <- The v01 HCR scalar ...
+#' coHCR$TAC_Y1         # <- The TAC for the subsequent year !!!
+#' }
 #'
 #'
 #' @export
 #? ### ### ###
 "data_hcrs_calc.tac.via.v01.hcr" <- function(
   dfRawCPUEs=NULL, sbComputeSlope=FALSE, ssVarCatch="Catch_t", ssVarEffort="Effort_pots",
-  ssVarYear="Years", snSlopeCPUE=-0.0026871, sbPrintPlots=TRUE, vsPlotTitles=c("Plot01", "Plot02")
+  ssVarYear="Years", snTACy=NULL, snSlopeCPUE=-0.0026871, sbPrintPlots=TRUE,
+  vsPlotTitles=c("Plot01", "Plot02"), ssColorPoints="black", ssColorLine="black",
+  ssLabelAxisY="CPUE (kg/pot)", ssLabelAxisX="Years"
 ) {
 
 
   ####   STEP 01 - Define "Function Self-ID" R Objects   ####
   RCT_RUNTIME_FUNC_START_ <- base::Sys.time();                  # <- Captures <active> Date Time !!!
   RCT_TAG_FUNC_LIBR_ID_   <- "SEAFO";                           # <- R Library Identifier !!!
-  RCT_TAG_FUNC_ID_SHORT_  <- "SEAFO::Calc.TAC.v01.HCR";               # <- Function ID - SHORT !!!
-  RCT_TAG_FUNC_ID_121_    <- "data_hcrs_calc.tac.via.v01.hcr";          # <- Function ID - 1:1 (121) !!!
+  RCT_TAG_FUNC_ID_SHORT_  <- "SEAFO::Calc.TAC.v01.HCR";         # <- Function ID - SHORT !!!
+  RCT_TAG_FUNC_ID_121_    <- "data_hcrs_calc.tac.via.v01.hcr";  # <- Function ID - 1:1 (121) !!!
   RCT_TAG_FUNC_ID_LONG_   <- "SEAFO::DATA_HCRS.Calc.TAC.Via.v01.HCR";   # <- Function ID - LONG !!!
+
+  RCT_INT_CELN_START_ <- 184L;   # <- The Code Editor Line Number (CELN) at which the function
+                                 #    OPENING <normal> brace/bracket "(" is located !!!
+  RCT_INT_CELN_STOP_  <- 651L;   # <- The Code Editor Line Number (CELN) at which the function
+                                 #    CLOSING <curly> brace/bracket "}" is located !!!
 
 
 
@@ -108,126 +209,443 @@
   ###           calls from R's infamous search-path (name) masking behaviour.
   rasBaseC           <- base::c;
   rasBaseLIST        <- base::list;
+  rasBaseNAMES       <- base::names;
   rasBaseNROW        <- base::nrow;
   rasBaseORDER       <- base::order;
+  rasBaseRANGE       <- base::range;
+  rasBaseREP         <- base::rep;
+  rasBaseSUM         <- base::sum;
+  rasBaseMIN         <- base::min;
+  rasBaseANY         <- base::any;
+  rasBaseNUMERIC     <- base::numeric;
+  rasBaseUNIQUE      <- base::unique;
+  rasBaseNZCHAR      <- base::nzchar;
+  rasBaseFORMAT      <- base::format;
   rasBaseRETURN      <- base::return;
   rasBaseIfELSE      <- base::ifelse;
-  rasBaseToLOWER     <- base::tolower;
-  rasBaseSeqLEN      <- base::seq_len;
   rasBasePASTE0      <- base::paste0;
   rasBaseWARNING     <- base::warning;
+  rasBaseSUMMARY     <- base::summary;
   rasBaseLENGTH      <- base::length;
   rasBaseIsNA        <- base::is.na;
-  rasBaseAsINTEGER   <- base::as.integer;
+  rasBaseIsNULL      <- base::is.null;
+  rasBaseIsFINITE    <- base::is.finite;
+  rasBaseSEQLEN      <- base::seq_len;
+  rasBaseINVISIBLE   <- base::invisible;
+  rasBaseDATA.FRAME  <- base::data.frame;
   rasBaseAsNUMERIC   <- base::as.numeric;
-  rasBaseIsNUMERIC   <- base::is.numeric;
   rasBaseAsCHARACTER <- base::as.character;
+  rasBaseIsLOGICAL   <- base::is.logical;
+  rasBaseIsNUMERIC   <- base::is.numeric;
   rasBaseIsCHARACTER <- base::is.character;
+  rasBaseIsDATAFRAME <- base::is.data.frame;
+  rasBaseSuppressWARNINGS <- base::suppressWarnings;
 
-  rasSeafoFindCODE   <- SEAFO::devs.find.code.instances;
-  rasSeafoPollRTMODE <- SEAFO::code.poll.r.runtime.mode;
+  rasStatsLM          <- stats::lm;
+  rasStatsCOEF        <- stats::coef;
 
-  ## SPECIAL - Constant - TAG - Aliases ...
+  rasGraphicsPLOT     <- graphics::plot;
+  rasGraphicsLINES    <- graphics::lines;
+  rasGraphicsLEGEND   <- graphics::legend;
+
+  rasSeafoPostFSID    <- SEAFO::info.post.func.self.id;
+  rasSeafoPostNOTE    <- SEAFO::info.post.note;
 
 
 
-  ####   STEP 03 - Internalize ALL Function Arguments   ####
-  ssFuncName_   <- ssFuncName;
-  siCallIndex_  <- siCallIndex;
-  sbRunByForce_ <- sbRunByForce;
-  sbUseAlias_   <- sbUseAlias;
-  ssAliasValue_ <- ssAliasValue;
+  ####   STEP 03 - Compile <internal> Helper Functions   ####
+  ##  Define custom functions (only) used <internally> by this R function !!!
+  rcf_is.scalar.logical <- function(voVal) {
+    rasBaseIsLOGICAL(voVal) && rasBaseLENGTH(voVal) == 1L && !rasBaseIsNA(voVal);
+  }
 
-  ## SPECIAL: Try to locate & extract the 'isDebugMode' logical (boolean) variable
-  ##          <if set or primed elsewhere> in the current <active> R Project ...
-  RCT_RCO_RT_MODE_ <- rasSeafoPollRTMODE();   # <- R Run-Time Mode/State !!!
-  sbIsDEBUG_       <- RCT_RCO_RT_MODE_$IS_DEBUG;
-  if (sbRunByForce_ || sbIsDEBUG_) {   # <- Run standard code logic if either of these is TRUE !!!
+  rcf_is.scalar.numeric <- function(voVal) {
+    rasBaseIsNUMERIC(voVal) && rasBaseLENGTH(voVal) == 1L && !rasBaseIsNA(voVal) &&
+      rasBaseIsFINITE(voVal);
+  }
 
-    ####   STEP 04 - Trace Function Call Stack Location   ####
-    ## 4.1 - Validate the <caller-supplied> search parameters up-front (fail soft with `NA`) ...
-    ssFindText_ <- rasBaseIfELSE(
-      sbUseAlias_,
-      ssAliasValue_,                    # <- The user-specified "Alias" value to search for !!!
-      "code_editor\\.fetch\\.celn\\("   # <- NEVER CHANGE THIS (100% CORRECT default value) !!!
+  rcf_is.scalar.character <- function(voVal) {
+    rasBaseIsCHARACTER(voVal) && rasBaseLENGTH(voVal) == 1L && !rasBaseIsNA(voVal) &&
+      rasBaseNZCHAR(voVal);
+  }
+
+  rcf_fmt.num <- function(snVal) {
+    if (rasBaseLENGTH(snVal) != 1L || rasBaseIsNA(snVal)) {
+      rasBaseRETURN("NA");
+    }
+    rasBaseRETURN(rasBaseFORMAT(snVal, digits = 7L, scientific = FALSE));
+  }
+
+
+
+  ####   STEP 04 - Internalize ALL Function Arguments   ####
+  ##  NOTES: hand-over all func-args to func-local <internal> variables ...
+  coDataRAW_      <- dfRawCPUEs;
+  sbAdvancedMode_ <- sbComputeSlope;
+  ssVarCatch_     <- ssVarCatch;
+  ssVarEffort_    <- ssVarEffort;
+  ssVarYear_      <- ssVarYear;
+  snTACyIN_       <- snTACy;
+  snSlopeIN_      <- snSlopeCPUE;
+  sbPrintPlots_   <- sbPrintPlots;
+  vsPlotTitles_   <- vsPlotTitles;
+  ssColorPoints_  <- ssColorPoints;
+  ssColorLine_    <- ssColorLine;
+  ssLabelAxisY_   <- ssLabelAxisY;
+  ssLabelAxisX_   <- ssLabelAxisX;
+
+  ##  Prime ALL the <final> function outputs / <internal> result holders !!!
+  dfCPUE_         <- NULL;
+  dfTERM_         <- NULL;
+  coFit_          <- NULL;
+  snSlope_        <- NA_real_;
+  snLambda_       <- NA_real_;
+  snMultiplier_   <- NA_real_;
+  snTACyBASE_     <- NA_real_;
+  snTACy1_        <- NA_real_;
+  ssTACySOURCE_   <- "NONE";
+  snRsq_          <- NA_real_;
+  snSlopeSE_      <- NA_real_;
+  snSlopePV_      <- NA_real_;
+
+
+  ### Run Function Self-ID (ENTRY) Notification here !!!
+  rasSeafoPostFSID(
+    ssFuncSelfID = RCT_TAG_FUNC_ID_LONG_, siFuncMode01L = 1L,
+    csTimeStart = RCT_RUNTIME_FUNC_START_,
+    siStartCELN = RCT_INT_CELN_START_, siStopCELN = RCT_INT_CELN_STOP_
+  );
+
+
+
+  ####   STEP 05 - Run Function Argument NULL & Type Checks   ####
+  ##   5.1 - Validate the <user-supplied> scalar & text arguments <up-front> ...
+  ssArgERROR_ <- NULL;
+
+  if (!rcf_is.scalar.logical(sbAdvancedMode_)) {
+    ssArgERROR_ <- "`sbComputeSlope` must be a single <non-NA> logical value";
+  }
+  if (rasBaseIsNULL(ssArgERROR_) && !rcf_is.scalar.logical(sbPrintPlots_)) {
+    ssArgERROR_ <- "`sbPrintPlots` must be a single <non-NA> logical value";
+  }
+  if (rasBaseIsNULL(ssArgERROR_) && !rcf_is.scalar.character(ssVarCatch_)) {
+    ssArgERROR_ <- "`ssVarCatch` must be a single <non-NA> character value";
+  }
+  if (rasBaseIsNULL(ssArgERROR_) && !rcf_is.scalar.character(ssVarEffort_)) {
+    ssArgERROR_ <- "`ssVarEffort` must be a single <non-NA> character value";
+  }
+  if (rasBaseIsNULL(ssArgERROR_) && !rcf_is.scalar.character(ssVarYear_)) {
+    ssArgERROR_ <- "`ssVarYear` must be a single <non-NA> character value";
+  }
+  if (rasBaseIsNULL(ssArgERROR_) && !rcf_is.scalar.numeric(snSlopeIN_)) {
+    ssArgERROR_ <- "`snSlopeCPUE` must be a single <non-NA> numeric value";
+  }
+  if (rasBaseIsNULL(ssArgERROR_) && !rcf_is.scalar.character(ssColorPoints_)) {
+    ssArgERROR_ <- "`ssColorPoints` must be a single <non-NA> character value";
+  }
+  if (rasBaseIsNULL(ssArgERROR_) && !rcf_is.scalar.character(ssColorLine_)) {
+    ssArgERROR_ <- "`ssColorLine` must be a single <non-NA> character value";
+  }
+  if (rasBaseIsNULL(ssArgERROR_) && !rcf_is.scalar.character(ssLabelAxisY_)) {
+    ssArgERROR_ <- "`ssLabelAxisY` must be a single <non-NA> character value";
+  }
+  if (rasBaseIsNULL(ssArgERROR_) && !rcf_is.scalar.character(ssLabelAxisX_)) {
+    ssArgERROR_ <- "`ssLabelAxisX` must be a single <non-NA> character value";
+  }
+
+  ## 5.2 - Validate the <optional> current TAC (it may legitimately be NULL) ...
+  if (rasBaseIsNULL(ssArgERROR_) && !rasBaseIsNULL(snTACyIN_)) {
+    if (!rcf_is.scalar.numeric(snTACyIN_) || snTACyIN_ <= 0) {
+      ssArgERROR_ <- "`snTACy` must be `NULL` or a single <positive> numeric value";
+    }
+  }
+
+  ## 5.3 - Validate the plot titles ...
+  if (rasBaseIsNULL(ssArgERROR_)) {
+    if (!rasBaseIsCHARACTER(vsPlotTitles_) || rasBaseLENGTH(vsPlotTitles_) == 0L ||
+        rasBaseANY(rasBaseIsNA(vsPlotTitles_))) {
+      ssArgERROR_ <- "`vsPlotTitles` must be a <non-NA> character vector of length >= 1";
+    }
+  }
+
+  ## 5.4 - Fail SOFT (never let a bad argument corrupt the call stack) ...
+  if (!rasBaseIsNULL(ssArgERROR_)) {
+    rasBaseWARNING(
+      rasBasePASTE0(" [", RCT_TAG_FUNC_ID_SHORT_, "] ", ssArgERROR_, " -> returning NULL !!!"),
+      call. = FALSE
+    );
+    rasBaseRETURN(rasBaseINVISIBLE(NULL));
+  }
+
+  ## 5.5 - Normalise the plot titles (ALWAYS two titles so both plots are labelled) ...
+  vsPlotTitles_ <- rasBaseAsCHARACTER(vsPlotTitles_);
+  if (rasBaseLENGTH(vsPlotTitles_) == 1L) {
+    vsPlotTitles_ <- rasBaseC(vsPlotTitles_[1L], rasBasePASTE0(vsPlotTitles_[1L], " (HCR)"));
+  }
+
+
+
+  ####   STEP 06 - Validate & Aggregate the RAW CPUE Data (Advanced Mode ONLY)   ####
+  if (sbAdvancedMode_) {
+
+    ####   6.1 - Check that a usable input data frame was supplied !!!
+    if (rasBaseIsNULL(coDataRAW_) || !rasBaseIsDATAFRAME(coDataRAW_) ||
+        rasBaseNROW(coDataRAW_) == 0L) {
+      rasBaseWARNING(
+        rasBasePASTE0(
+          " [", RCT_TAG_FUNC_ID_SHORT_, "] `sbComputeSlope = TRUE` requires a non-empty ",
+          "`dfRawCPUEs` data frame -> returning NULL !!!"
+        ),
+        call. = FALSE
+      );
+      rasBaseRETURN(rasBaseINVISIBLE(NULL));
+    }
+
+    ####   6.2 - Check that ALL three <user-named> columns are actually present !!!
+    vssColsNEEDED_  <- rasBaseC(ssVarCatch_, ssVarEffort_, ssVarYear_);
+    vssColsMISSING_ <- vssColsNEEDED_[!(vssColsNEEDED_ %in% rasBaseNAMES(coDataRAW_))];
+    if (rasBaseLENGTH(vssColsMISSING_) > 0L) {
+      rasBaseWARNING(
+        rasBasePASTE0(
+          " [", RCT_TAG_FUNC_ID_SHORT_, "] `dfRawCPUEs` is missing the column(s): ",
+          rasBasePASTE0("'", vssColsMISSING_, "'", collapse = ", "),
+          " -> returning NULL !!!"
+        ),
+        call. = FALSE
+      );
+      rasBaseRETURN(rasBaseINVISIBLE(NULL));
+    }
+
+    ####   6.3 - Prime the <fishing year> series (numeric - the slope is PER YEAR) !!!
+    vssYearRAW_ <- rasBaseAsCHARACTER(coDataRAW_[[ssVarYear_]]);
+    vssYearUNIQ_ <- rasBaseUNIQUE(vssYearRAW_);
+    vnsYearNUM_  <- rasBaseSuppressWARNINGS(rasBaseAsNUMERIC(vssYearUNIQ_));
+    if (rasBaseANY(rasBaseIsNA(vnsYearNUM_))) {
+      rasBaseWARNING(
+        rasBasePASTE0(
+          " [", RCT_TAG_FUNC_ID_SHORT_, "] `", ssVarYear_, "` must be numeric (or numeric-",
+          "coercible) so that the HCR slope is a slope PER YEAR -> returning NULL !!!"
+        ),
+        call. = FALSE
+      );
+      rasBaseRETURN(rasBaseINVISIBLE(NULL));
+    }
+    voiYearORDER_ <- rasBaseORDER(vnsYearNUM_);
+    vssYearUNIQ_  <- vssYearUNIQ_[voiYearORDER_];
+    vnsYearNUM_   <- vnsYearNUM_[voiYearORDER_];
+
+    ####   6.4 - Aggregate catch & effort per fishing year -> CPUE (ratio of totals) !!!
+    siNYearUNIQ_ <- rasBaseLENGTH(vssYearUNIQ_);
+    vnsCatchSUM_  <- rasBaseNUMERIC(siNYearUNIQ_);
+    vnsEffortSUM_ <- rasBaseNUMERIC(siNYearUNIQ_);
+    for (siIdxYEAR_ in rasBaseSEQLEN(siNYearUNIQ_)) {
+      vbsIsYEAR_ <- !rasBaseIsNA(vssYearRAW_) & vssYearRAW_ == vssYearUNIQ_[siIdxYEAR_];
+      vnsCatchSET_  <- rasBaseSuppressWARNINGS(
+        rasBaseAsNUMERIC(coDataRAW_[[ssVarCatch_]][vbsIsYEAR_])
+      );
+      vnsEffortSET_ <- rasBaseSuppressWARNINGS(
+        rasBaseAsNUMERIC(coDataRAW_[[ssVarEffort_]][vbsIsYEAR_])
+      );
+      vnsCatchSUM_[siIdxYEAR_]  <- rasBaseSUM(vnsCatchSET_,  na.rm = TRUE);
+      vnsEffortSUM_[siIdxYEAR_] <- rasBaseSUM(vnsEffortSET_, na.rm = TRUE);
+    }
+    vnsCPUECALC_ <- rasBaseIfELSE(
+      vnsEffortSUM_ > 0, vnsCatchSUM_ / vnsEffortSUM_,
+      rasBaseREP(NA_real_, siNYearUNIQ_)
     );
 
-    if (!rasBaseIsCHARACTER(ssFuncName_) || rasBaseLENGTH(ssFuncName_) != 1L ||
-        rasBaseIsNA(ssFuncName_)) {
-      rasBaseWARNING(" `ssFuncName` must be a single <non-NA> string -> returning NA !!!");
-      rasBaseRETURN(NA_integer_);
-    }
-
-    if (!rasBaseIsNUMERIC(siCallIndex_) || rasBaseLENGTH(siCallIndex_) != 1L ||
-        rasBaseIsNA(siCallIndex_) || siCallIndex_ < 1L) {
-      rasBaseWARNING(" `siCallIndex` must be a single positive integer -> returning NA !!!");
-      rasBaseRETURN(NA_integer_);
-    }
-    siCallIndex_ <- rasBaseAsINTEGER(siCallIndex_);
-
-    if (!rasBaseIsCHARACTER(ssFindText_) || rasBaseLENGTH(ssFindText_) != 1L ||
-        rasBaseIsNA(ssFindText_)) {
-      rasBaseWARNING(" `ssAliasValue` must be a single <non-NA> char string -> returning NA !!!");
-      rasBaseRETURN(NA_integer_);
-    }
-
-    ## 4.2 - Run an R Function Code Search to locate all instances of this `code_editor.fetch.celn()`
-    ##       function in the specified <active> R Function <internal function code> ...
-    ##       NOTE: `coRENVs` is emptied because the Global Environment is already searched via
-    ##             `sbIncludeGlobal` - searching it twice would duplicate every single match.
-    rdfFuncCalls_ <- rasSeafoFindCODE(
-      vsTargetLibs = rasBaseC(RCT_TAG_FUNC_LIBR_ID_), coRENVs = rasBaseLIST(),
-      sbVerboseSearch = FALSE, sbIgnoreCase = FALSE, sbWarnNoSrcRef = TRUE,
-      ssFindText = ssFindText_
+    dfCPUE_ <- rasBaseDATA.FRAME(
+      "Year"   = vnsYearNUM_,
+      "Catch"  = vnsCatchSUM_,
+      "Effort" = vnsEffortSUM_,
+      "CPUE"   = vnsCPUECALC_,
+      stringsAsFactors = FALSE
     );
 
-    ## 4.3 - Extract only results that match the specified Function ID ...
-    ##       NOTE: BOTH sides are case-folded - `FUNC_NAME` keeps the <declared> source case,
-    ##             so folding only the <argument> would miss every mixed-case function name.
-    rdfFuncCalls_v02_ <- rdfFuncCalls_[
-      rasBaseToLOWER(rasBaseAsCHARACTER(rdfFuncCalls_[["FUNC_NAME"]])) ==
-        rasBaseToLOWER(ssFuncName_), ,
-      drop = FALSE
+    ####   6.5 - Extract the TERMINAL FIVE fishing years (as defined by the v01 HCR) !!!
+    siNYearTOTAL_ <- rasBaseNROW(dfCPUE_);
+    siNYearTERM_  <- rasBaseMIN(5L, siNYearTOTAL_);
+    if (siNYearTERM_ < 5L) {
+      rasBaseWARNING(
+        rasBasePASTE0(
+          " [", RCT_TAG_FUNC_ID_SHORT_, "] only ", siNYearTOTAL_, " fishing year(s) available - ",
+          "the v01 HCR specifies the terminal FIVE, so ALL ", siNYearTERM_,
+          " were used for the slope !!!"
+        ),
+        call. = FALSE
+      );
+    }
+    dfTERM_ <- dfCPUE_[
+      (siNYearTOTAL_ - siNYearTERM_ + 1L):siNYearTOTAL_, , drop = FALSE
     ];
-
-    ## 4.4 - NO MATCH -> return `NA` (never let `seq_len(0)`/`1:0` build an empty INDEX) ...
-    ##       NOTE: <exact> duplicate rows are already prevented structurally (step 4.2 empties
-    ##             `coRENVs`), so NO de-duplication is done here - de-duplicating on the line
-    ##             number would wrongly collapse two genuine calls that share a source line.
-    if (rasBaseNROW(rdfFuncCalls_v02_) == 0L) {
-      rasBaseWARNING(rasBasePASTE0(
-        " `", ssFuncName_, "()` not found in the ", RCT_TAG_FUNC_LIBR_ID_,
-        " R Library or Global Environment -> returning NA !!!"
-      ));
-      rasBaseRETURN(NA_integer_);
+    dfTERM_ <- dfTERM_[!rasBaseIsNA(dfTERM_[["CPUE"]]), , drop = FALSE];
+    if (rasBaseNROW(dfTERM_) < 2L) {
+      rasBaseWARNING(
+        rasBasePASTE0(
+          " [", RCT_TAG_FUNC_ID_SHORT_, "] fewer than two terminal fishing years carry a usable ",
+          "CPUE - the v01 HCR slope cannot be fitted -> returning NULL !!!"
+        ),
+        call. = FALSE
+      );
+      rasBaseRETURN(rasBaseINVISIBLE(NULL));
     }
 
-    ## 4.5 - Order the matches by their <source file> position & prime the INDEX variable ...
-    rdfFuncCalls_v03_ <- rdfFuncCalls_v02_[
-      rasBaseORDER(rasBaseAsNUMERIC(rdfFuncCalls_v02_[["MATCH_ID"]]), decreasing = FALSE), ,
-      drop = FALSE
-    ];
-    rdfFuncCalls_v03_[["INDEX"]] <- rasBaseSeqLEN(rasBaseNROW(rdfFuncCalls_v03_));
-
-    ## 4.6 - An OUT-OF-RANGE <call index> returns `NA` (never a silent `numeric(0)`) ...
-    if (siCallIndex_ > rasBaseNROW(rdfFuncCalls_v03_)) {
-      rasBaseWARNING(rasBasePASTE0(
-        " `siCallIndex` = ", siCallIndex_, " but only ", rasBaseNROW(rdfFuncCalls_v03_),
-        " `", ssFuncName_, "()` call(s) found -> returning NA !!!"
-      ));
-      rasBaseRETURN(NA_integer_);
-    }
-
-    ## 4.7 - Extract the Code Editor Line Number (CELN) accordingly ...
-    rdfAtCELN_ <- rdfFuncCalls_v03_[
-      rdfFuncCalls_v03_[["INDEX"]] == siCallIndex_, ,
-      drop = FALSE
-    ];
-
-
-    ####   STEP 05 - Return Function Outputs   ####
-    rasBaseRETURN(rasBaseAsINTEGER(rdfAtCELN_[["LINE_NUMBER"]]));
+    ####   6.6 - Fit the CPUE trend (ordinary least squares) on the terminal five years !!!
+    vnsYearTERM_ <- dfTERM_[["Year"]];
+    vnsCPUETERM_ <- dfTERM_[["CPUE"]];
+    coFit_       <- rasStatsLM(vnsCPUETERM_ ~ vnsYearTERM_);
+    coFitCOEF_   <- rasStatsCOEF(coFit_);
+    snSlope_     <- rasBaseAsNUMERIC(coFitCOEF_[[2L]]);
+    coFitSUM_    <- rasBaseSUMMARY(coFit_);
+    snRsq_       <- rasBaseAsNUMERIC(coFitSUM_[["r.squared"]]);
+    snSlopeSE_   <- rasBaseAsNUMERIC(coFitSUM_[["coefficients"]][2L, 2L]);
+    snSlopePV_   <- rasBaseAsNUMERIC(coFitSUM_[["coefficients"]][2L, 4L]);
 
   }
+
+
+
+  ####   STEP 07 - Apply the v01 HCR to the CPUE Slope   ####
+  ##   7.1 - Resolve the CPUE slope (Advanced Mode computed it, Basic Mode was handed it) ...
+  if (!sbAdvancedMode_) {
+    snSlope_ <- snSlopeIN_;
+  }
+
+  ## 7.2 - Resolve lambda (the "magnifier"): 1L for a flat/rising slope, 2L for a falling one ...
+  ##       NB: a slope that could NOT be fitted (i.e. `NA`) propagates -> lambda & multiplier NA.
+  if (rasBaseIsNA(snSlope_)) {
+    rasBaseWARNING(
+      rasBasePASTE0(
+        " [", RCT_TAG_FUNC_ID_SHORT_, "] the CPUE slope could not be fitted (or is `NA`) - ",
+        "the v01 HCR scalar is undefined !!!"
+      ),
+      call. = FALSE
+    );
+    snLambda_     <- NA_real_;
+    snMultiplier_ <- NA_real_;
+  } else {
+    if (snSlope_ >= 0) {
+      snLambda_ <- 1;   # <- Flat or rising stock -> NO magnifier !!!
+    } else {
+      snLambda_ <- 2;   # <- Falling stock -> MORE responsive management action !!!
+    }
+    snMultiplier_ <- 1 + (snLambda_ * snSlope_);
+  }
+
+  ## 7.3 - Resolve the CURRENT TAC (`TACy`): user-supplied first, terminal-year catch second ...
+  if (!rasBaseIsNULL(snTACyIN_)) {
+    snTACyBASE_   <- snTACyIN_;
+    ssTACySOURCE_ <- "USER-SUPPLIED";
+  } else if (sbAdvancedMode_ && !rasBaseIsNULL(dfCPUE_) && rasBaseNROW(dfCPUE_) > 0L) {
+    snTACyBASE_   <- dfCPUE_[["Catch"]][rasBaseNROW(dfCPUE_)];
+    ssTACySOURCE_ <- "TERMINAL-YEAR CATCH";
+  }
+
+  ## 7.4 - Apply the HCR -> TAC for the subsequent year (ONLY when a base TAC is known) !!!
+  if (!rasBaseIsNA(snTACyBASE_)) {
+    snTACy1_ <- snTACyBASE_ * snMultiplier_;
+  }
+
+  ## 7.5 - Flag any HCR outcome that would not be a viable TAC (never fail - just warn) !!!
+  if (!rasBaseIsNA(snMultiplier_) && snMultiplier_ <= 0) {
+    rasBaseWARNING(
+      rasBasePASTE0(
+        " [", RCT_TAG_FUNC_ID_SHORT_, "] the v01 HCR multiplier (", rcf_fmt.num(snMultiplier_),
+        ") is <= 0, so the subsequent TAC would not be positive !!!"
+      ),
+      call. = FALSE
+    );
+  }
+
+
+
+  ####   STEP 08 - Compile the Advanced Mode Plots   ####
+  if (sbAdvancedMode_ && sbPrintPlots_) {
+
+    ####   8.1 - Prime the <terminal five> trend-line end-points (for BOTH plots) !!!
+    vnsTermXRANGE_ <- rasBaseRANGE(dfTERM_[["Year"]]);
+    vnsTermYFITTED_ <- rasBaseAsNUMERIC(coFitCOEF_[[1L]]) + (snSlope_ * vnsTermXRANGE_);
+
+    ####   8.2 - CPUE Plot: full aggregated series + the terminal-five trend line !!!
+    rasGraphicsPLOT(
+      x    = dfCPUE_[["Year"]], y = dfCPUE_[["CPUE"]],
+      type = "b", pch = 19, cex = 1.05, col = ssColorPoints_,
+      xlab = ssLabelAxisX_, ylab = ssLabelAxisY_, main = vsPlotTitles_[1L]
+    );
+    rasGraphicsLINES(vnsTermXRANGE_, vnsTermYFITTED_, col = ssColorLine_, lwd = 2, lty = 2);
+
+    ####   8.3 - HCR Plot: the terminal-five CPUEs + fitted trend + slope statistics !!!
+    rasGraphicsPLOT(
+      x    = dfTERM_[["Year"]], y = dfTERM_[["CPUE"]],
+      type = "p", pch = 19, cex = 1.2, col = ssColorPoints_,
+      xlab = ssLabelAxisX_, ylab = ssLabelAxisY_, main = vsPlotTitles_[2L]
+    );
+    rasGraphicsLINES(vnsTermXRANGE_, vnsTermYFITTED_, col = ssColorLine_, lwd = 2);
+    rasGraphicsLEGEND(
+      x = "topright", bty = "n", cex = 0.85,
+      legend = rasBaseC(
+        rasBasePASTE0("CPUE slope   = ", rcf_fmt.num(snSlope_)),
+        rasBasePASTE0("Lambda       = ", rcf_fmt.num(snLambda_)),
+        rasBasePASTE0("Multiplier   = ", rcf_fmt.num(snMultiplier_)),
+        rasBasePASTE0("R-squared    = ", rcf_fmt.num(snRsq_)),
+        rasBasePASTE0("TAC (y)      = ", rcf_fmt.num(snTACyBASE_)),
+        rasBasePASTE0("TAC (y + 1)  = ", rcf_fmt.num(snTACy1_))
+      )
+    );
+
+  }
+
+
+
+  ####   STEP 09 - Post the HCR Outcome & Return the Function Outputs   ####
+  ##   9.1 - Post the computed TAC <summary> to the active R console !!!
+  rasSeafoPostNOTE(
+    sbPostAlways = TRUE,
+    ssHead = RCT_TAG_FUNC_ID_121_,
+    ssBody = rasBasePASTE0(
+      "v01 HCR [", rasBaseIfELSE(sbAdvancedMode_, "Advanced", "Basic"), " Mode] | CPUE slope = ",
+      rcf_fmt.num(snSlope_), " | lambda = ", rcf_fmt.num(snLambda_),
+      " | multiplier = ", rcf_fmt.num(snMultiplier_),
+      " | TAC(y) = ", rcf_fmt.num(snTACyBASE_), " [", ssTACySOURCE_, "]",
+      " | TAC(y + 1) = ", rcf_fmt.num(snTACy1_)
+    )
+  );
+
+  ## 9.2 - Compile the <terminal five> year list (Advanced Mode ONLY) ...
+  vnsYearsTERM_ <- NULL;
+  if (!rasBaseIsNULL(dfTERM_)) {
+    vnsYearsTERM_ <- dfTERM_[["Year"]];
+  }
+
+  ## 9.3 - Run Function Self-ID (EXIT) Notification here !!!
+  RCT_RUNTIME_FUNC_STOP_ <- base::Sys.time();
+  rasSeafoPostFSID(
+    ssFuncSelfID = RCT_TAG_FUNC_ID_LONG_, siFuncMode01L = 0L,
+    csTimeStart = RCT_RUNTIME_FUNC_START_, csTimeStop = RCT_RUNTIME_FUNC_STOP_,
+    siStartCELN = RCT_INT_CELN_START_, siStopCELN = RCT_INT_CELN_STOP_
+  );
+
+  ## 9.4 - Return the complete v01 HCR result set to the function call !!!
+  rasBaseRETURN(
+    rasBaseLIST(
+      "FUNCTION_ID"    = RCT_TAG_FUNC_ID_121_,
+      "MODE"           = rasBaseIfELSE(sbAdvancedMode_, "Advanced", "Basic"),
+      "SLOPE_CPUE"     = snSlope_,
+      "LAMBDA"         = snLambda_,
+      "MULTIPLIER"     = snMultiplier_,
+      "TAC_Y"          = snTACyBASE_,
+      "TAC_Y1"         = snTACy1_,
+      "TAC_Y_SOURCE"   = ssTACySOURCE_,
+      "YEARS_TERMINAL" = vnsYearsTERM_,
+      "CPUE_TABLE"     = dfCPUE_,
+      "CPUE_TERMINAL"  = dfTERM_,
+      "SLOPE_STATS"    = rasBaseLIST(
+        "N"      = if (rasBaseIsNULL(dfTERM_)) 0L else rasBaseNROW(dfTERM_),
+        "R2"     = snRsq_,
+        "SE"     = snSlopeSE_,
+        "PVALUE" = snSlopePV_
+      )
+    )
+  );
 
 }

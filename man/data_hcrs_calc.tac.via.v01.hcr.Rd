@@ -10,50 +10,91 @@ data_hcrs_calc.tac.via.v01.hcr(
   ssVarCatch = "Catch_t",
   ssVarEffort = "Effort_pots",
   ssVarYear = "Years",
+  snTACy = NULL,
   snSlopeCPUE = -0.0026871,
   sbPrintPlots = TRUE,
-  vsPlotTitles = c("Plot01", "Plot02")
+  vsPlotTitles = c("Plot01", "Plot02"),
+  ssColorPoints = "black",
+  ssColorLine = "black",
+  ssLabelAxisY = "CPUE (kg/pot)",
+  ssLabelAxisX = "Years"
 )
 }
 \arguments{
-\item{ssFuncName}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that specifies
-the Function Identifier (i.e. name) where the R Code Search or Function ID
-look-up should be conducted (i.e. directed at). The look-up is NOT case
-sensitive - both this value and the R function name are case-folded.}
+\item{dfRawCPUEs}{(\link{data.frame}) a \link{data.frame} that holds the raw (i.e. complete & unprocessed
+set-by-set) catch and effort data used by \verb{Advanced Mode}. It must contain at
+least the three columns named by \code{ssVarCatch}, \code{ssVarEffort} and \code{ssVarYear}.
+It is ignored in \verb{Basic Mode} (default: \code{NULL}).}
 
-\item{sbRunByForce}{(\link{logical}) a Boolean value that specifies whether the function must execute
-its standard code logic even if the R Project Development DEBUG tracker (
-\code{RCT_IS_DEBUG_RT_MODE_}) was activated (i.e. found in the call stack & set to
-a value of \code{TRUE}) or not (default: \code{FALSE}).}
+\item{sbComputeSlope}{(\link{logical}) a Boolean value that selects the operating mode. When \code{FALSE}
+the function runs in \verb{Basic Mode} and applies the CPUE slope handed to it
+via \code{snSlopeCPUE}; when \code{TRUE} it runs in \verb{Advanced Mode} and derives the
+slope from \code{dfRawCPUEs} (default: \code{FALSE}).}
 
-\item{siCallIndex}{(\link{integer}) an Integer value that defines the "Call Index" or "Call Sequence"
-in the localized (function \if{html}{\out{<internal>}}) call stack in reference to when (i.e.
-in which order) the \code{code_editor.fetch.celn()} function was called (i.e. from
-inside a function). An index that exceeds the number of
-\code{code_editor.fetch.celn()} calls found in the target function returns
-\code{NA_integer_} (it is never an error).}
+\item{ssVarCatch}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that specifies
+the name of the \code{catch} variable (column) in \code{dfRawCPUEs} (default:
+\code{"Catch_t"}). Only used in \verb{Advanced Mode}.}
 
-\item{sbUseAlias}{(\link{logical}) a Boolean value that specifies whether the function should use the
-standard \code{code_editor.fetch.celn()} function identifier or not (default:
-\code{FALSE}). If set to \code{TRUE} the function will NOT search for the standard
-\verb{code_editor.fetch.celn(} text, but rather for the exact text supplied via the
-\code{ssAliasValue} function argument (e.g. \verb{rasSeafoFetchCELN(}).}
+\item{ssVarEffort}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that
+specifies the name of the \code{effort} variable (column) in \code{dfRawCPUEs} (default:
+\code{"Effort_pots"}). Only used in \verb{Advanced Mode}.}
 
-\item{ssAliasValue}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that
-specifies the alias (i.e. re-assigned function identifier) of the default or
-standard \code{code_editor.fetch.celn()} function identifier to search for in the
-R function \if{html}{\out{<internal>}} code. This value IS a Regular Expression (it is passed
-to \code{grep()}), so a literal opening bracket must be backslash-escaped.}
+\item{ssVarYear}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that specifies
+the name of the \code{year} variable (column) in \code{dfRawCPUEs}. Its values must be
+numeric or numeric-coercible (default: \code{"Years"}). Only used in \verb{Advanced Mode}.}
+
+\item{snTACy}{(\link{numeric}) a Numeric value that specifies the current TAC (i.e. \code{TACy}, the TAC in
+force for the terminal year of the series) to which the HCR scalar is applied. When
+set to \code{NULL} the function falls back to the total catch of the terminal fishing
+year in \code{dfRawCPUEs}, when that data is available (default: \code{NULL}).}
+
+\item{snSlopeCPUE}{(\link{numeric}) a Numeric value that specifies the CPUE slope to which the v01 HCR
+is applied in \verb{Basic Mode} (default: \code{-0.0026871}). This value is ignored in
+\verb{Advanced Mode}, where the slope is computed from \code{dfRawCPUEs}.}
+
+\item{sbPrintPlots}{(\link{logical}) a Boolean value that specifies whether the two \verb{Advanced Mode}
+plots (i.e. the CPUE Plot and the HCR Plot) should be drawn to the active
+graphics device (default: \code{TRUE}).}
+
+\item{vsPlotTitles}{(\link{character}) a Text (i.e. \link{character} \link{vector}) value that specifies the
+titles of the CPUE Plot (\code{vsPlotTitles[1]}) and the HCR Plot
+(\code{vsPlotTitles[2]}). A single value is used to derive both titles (default:
+\code{c("Plot01", "Plot02")}).}
+
+\item{ssColorPoints}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that
+specifies the colour of the observed CPUE points on both plots (default:
+\code{"black"}).}
+
+\item{ssColorLine}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that
+specifies the colour of the fitted CPUE trend line on both plots (default:
+\code{"black"}).}
+
+\item{ssLabelAxisY}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that
+specifies the label of the Y axis on both plots (default: \code{"Catch (t)"}).}
+
+\item{ssLabelAxisX}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that
+specifies the label of the X axis on both plots (default: \code{"Years"}).}
 }
 \value{
+A named \link{list} (returned visibly) holding the complete v01 HCR computation:
 \itemize{
-\item A single \link{integer} value - the Code Editor Line Number (CELN) - when \code{ssFuncName} is found
-and \code{siCallIndex} is within range.
-\item \code{NA_integer_}, with a \link{warning}, when the target function is not found, when \code{siCallIndex}
-exceeds the number of \code{code_editor.fetch.celn()} calls it contains, or when an arg is invalid.
-\item \code{NULL} (invisibly) when the function is neither in DEBUG mode nor forced via
-\code{sbRunByForce = TRUE} - in that case no search is performed at all.
+\item \code{FUNCTION_ID} / \code{MODE} - the function identifier and the operating mode (\code{"Basic"} or
+\code{"Advanced"}) that was used;
+\item \code{SLOPE_CPUE} / \code{LAMBDA} / \code{MULTIPLIER} - the CPUE slope applied, the "magnifier" (i.e. \code{1} for
+a non-negative slope, \code{2} for a negative slope) and the resulting HCR scalar
+(i.e. \code{1 + lambda * slope});
+\item \code{TAC_Y} / \code{TAC_Y1} / \code{TAC_Y_SOURCE} - the base TAC, the subsequent-year TAC (i.e.
+\code{TAC_Y * MULTIPLIER}) and where the base TAC came from (\code{"USER-SUPPLIED"}, \code{"TERMINAL-YEAR CATCH"} or \code{"NONE"});
+\item \code{YEARS_TERMINAL} / \code{CPUE_TABLE} / \code{CPUE_TERMINAL} - the fishing years used for the slope, the
+full annually aggregated CPUE table and its terminal-five subset (both are \code{NULL} in
+\verb{Basic Mode});
+\item \code{SLOPE_STATS} - a \link{list} with the number of points fitted (\code{N}), the coefficient of
+determination (\code{R2}), the standard error of the slope (\code{SE}) and its p-value (\code{PVALUE}).
 }
+
+The function also prints a one-line summary to the active R console (via
+\code{\link[=info.post.note]{info.post.note()}}), and returns \code{NULL} invisibly - after raising a \link{warning} - when a
+required argument is invalid (e.g. \code{sbComputeSlope = TRUE} without a usable \code{dfRawCPUEs}).
 }
 \description{
 A SEAFO Data Function that calculates the Total Allowable Catch (TAC) for subsequent years on the
@@ -67,7 +108,7 @@ the Catch per unit effort (CPUE) slope (from the five most recent fishing years)
 scalar, and applying this scalar to the current TAC (alongside a magnifier) to determine the TAC
 for the subsequent year. \if{html}{\out{<br>}} \if{html}{\out{<br>}}
 
-\out{<u>Formula</u>:} \code{TACy+1 = TACy * (1 + lambda * slope)} \if{html}{\out{<br>}}
+\strong{Formula}: \code{TACy+1 = TACy * (1 + lambda * slope)} \if{html}{\out{<br>}}
 \itemize{
 \item If slope is zero or positive then lambda fixed to a value of 1
 (\verb{slope >= 0 ... lambda == 1}). \if{html}{\out{<br>}}
@@ -77,33 +118,105 @@ to signify more responsive management action. \if{html}{\out{<br>}} \if{html}{\o
 
 The function operates in two modes: \if{html}{\out{<br>}}
 \enumerate{
-\item \verb{Basic Mode}: 1A - the user simply provides the CPUE slope value (via \code{snSlopeCPUE}) to the
-function and runs the function. The function calculates the TAC, returns it an outptu and prints
-the result to the R console as well.
-the user defines the \code{catch}, \code{effort} & \code{year} variable names of the input data frame via
-\item \verb{Advanced Mode}: 2A - the user provides an input data frame (via \code{dfRawCPUEs}) to the
-function containing the raw (i.e. complete & unprocessed set-by-set) catch and effort data; 2B -
-the user defines the \code{catch}, \code{effort} & \code{year} variable names of the input data frame via
-\code{ssVarCatch}, \code{ssVarEffort} & \code{ssVarYear}, respectively; 2C - the user sets the \code{sbComputeSlope}
-function argument to a value of \code{TRUE} and runs the function. The function will then: 1. compile
-the annually aggregated CPUE results for the entire \code{ssVarYear} series provided; 2. calculate the
-slope on the tail-end <i.e. terminal five fishing years> of the time series, and 3. run the HCR
-calculation using the computed CPUE slope value. In \verb{Advanced Mode} the function also compiles &
-outputs (returns) two plots: \if{html}{\out{<br>}}
-}
+\item \verb{Basic Mode} (\code{sbComputeSlope = FALSE}): 1A - the user provides the CPUE slope value (via
+\code{snSlopeCPUE}) and the current TAC (via \code{snTACy}) and runs the function. The function applies
+the v01 HCR to that slope, returns the result as an output and prints the result to the R
+console as well. \if{html}{\out{<br>}}
+\item \verb{Advanced Mode} (\code{sbComputeSlope = TRUE}): 2A - the user provides an input data frame (via
+\code{dfRawCPUEs}) containing the raw (i.e. complete & unprocessed set-by-set) catch and effort
+data; 2B - the user defines the \code{catch}, \code{effort} & \code{year} variable names of the input data
+frame via \code{ssVarCatch}, \code{ssVarEffort} & \code{ssVarYear}, respectively; 2C - the user sets the
+\code{sbComputeSlope} function argument to a value of \code{TRUE} and runs the function. The function
+will then: 1. compile the annually aggregated CPUE results for the entire \code{ssVarYear} series
+provided; 2. calculate the slope on the tail-end (i.e. terminal five fishing years) of the
+time series, and 3. run the HCR calculation using the computed CPUE slope value. In
+\verb{Advanced Mode} the function also compiles & outputs (returns) two plots: \if{html}{\out{<br>}}
 \itemize{
 \item CPUE Plot: the computed CPUE series (with optional trend line across terminal five fishing
-\if{html}{\out{<t>}} years of plot); and \if{html}{\out{<br>}}
+years of plot); and \if{html}{\out{<br>}}
 \item HCR Plot: the computed HCR slope (terminal five fishing year CPUEs) with slope statistics.
 }
 }
+}
+\details{
+\subsection{Annual CPUE aggregation (\verb{Advanced Mode})}{
+
+The raw set-by-set data supplied via \code{dfRawCPUEs} is aggregated to one record per value of
+\code{ssVarYear}, and the CPUE of each fishing year is computed as the \emph{ratio of totals}
+(i.e. \code{sum(catch) / sum(effort)} for that year), not as the mean of the set-level ratios. A
+year whose summed effort is zero - or whose summed effort is \code{NA} - yields an \code{NA} CPUE, and
+such years are excluded from the trend fit but still appear in the returned \code{CPUE_TABLE}. The
+values of \code{ssVarYear} must be numeric (or numeric-coercible), because the HCR slope is a slope
+\emph{per year} and a non-numeric year axis would make it a slope per position in the series.
+}
+
+\subsection{Terminal-five rule}{
+
+The v01 HCR defines the slope over the \emph{five most recent} fishing years. The slope is therefore
+fitted (by ordinary least squares) to the terminal \code{min(5, n)} rows of the aggregated CPUE
+series. When fewer than five fishing years are available all of them are used and a \link{warning} is
+raised; fewer than two usable terminal years is an error and the function returns \code{NULL}.
+}
+
+\subsection{The current TAC (\code{TACy})}{
+
+The formula needs a base TAC, supplied through \code{snTACy}. When \code{snTACy} is \code{NULL} the function
+falls back to the \emph{total catch of the terminal fishing year} in \code{dfRawCPUEs} (the standard
+data-limited proxy for the TAC in force), and records that choice in the \code{TAC_Y_SOURCE}
+component of the result. When neither a \code{snTACy} value nor catch data is available (i.e. a
+\verb{Basic Mode} call that supplies only a slope) the HCR scalar is still computed and returned, but
+\code{TAC_Y} and \code{TAC_Y1} are returned as \code{NA_real_} and the console note says so. No cap is applied
+to the year-on-year change, so a strongly negative slope can produce a non-positive multiplier
+(and hence a non-positive TAC); that situation is reported with a \link{warning}.
+}
+
+\subsection{Plots (\verb{Advanced Mode})}{
+
+When \code{sbPrintPlots = TRUE} two plots are drawn to the active graphics device: the \emph{CPUE Plot}
+(the full aggregated CPUE series as points, overlaid with a dashed trend line spanning only the
+terminal five years) and the \emph{HCR Plot} (the terminal-five CPUEs with the fitted trend line and
+the slope, lambda, multiplier, R-squared, \code{TACy} and \code{TACy+1} statistics in the legend). The
+data behind both plots is returned in \code{CPUE_TABLE} and \code{CPUE_TERMINAL} so that either can be
+reproduced or customised. \code{ssColorPoints} colours the observed CPUE points and \code{ssColorLine}
+colours the fitted trend line; \code{vsPlotTitles[1]} and \code{vsPlotTitles[2]} title the two plots and
+\code{ssLabelAxisX} / \code{ssLabelAxisY} label their axes.
+}
+}
 \examples{
-### Easily debug custom R function code with this <cool> helper function ...
+\dontrun{
+### BASIC MODE: apply the v01 HCR to a KNOWN CPUE slope ...
 library(SEAFO)   # <- Ensures the `SEAFO` library is <already> installed locally.
 
+SEAFO::data_hcrs_calc.tac.via.v01.hcr(
+  snSlopeCPUE = -0.0026871,   # <- The CPUE slope (negative -> lambda == 2) ...
+  snTACy      = 2500          # <- The current TAC (t) -> TAC(y+1) = 2486.56 t !!!
+)
 
 
-### Use with any custom R function as follows ...
+### BASIC MODE with only a slope: the HCR scalar is returned, TACy/TACy+1 are NA ...
+SEAFO::data_hcrs_calc.tac.via.v01.hcr(snSlopeCPUE = 0.004)
+
+
+### ADVANCED MODE: derive the slope from the packaged demonstration CPUE data ...
+### (NB: the demonstration file has no `Effort_pots` column, so the effort column is
+###  mapped onto the number of hooks - replace it with your own effort variable.)
+dfCPUE <- utils::read.csv("data/dfSEAFO_GPS_CPUE.csv")
+dfCPUE$Effort_hooks <- 1   # <- Stand-in effort so that the example runs end-to-end !!!
+
+coHCR <- SEAFO::data_hcrs_calc.tac.via.v01.hcr(
+  dfRawCPUEs     = dfCPUE,
+  sbComputeSlope = TRUE,
+  ssVarCatch     = "Total Catch Weight kg",
+  ssVarEffort    = "Effort_hooks",
+  ssVarYear      = "Year",
+  snTACy         = 2500,                       # <- Current TAC (t) ...
+  vsPlotTitles   = c("CPUE series", "HCR slope"),
+  ssLabelAxisY   = "CPUE (kg per hook)"
+)
+coHCR$SLOPE_CPUE     # <- The slope fitted to the terminal five fishing years ...
+coHCR$MULTIPLIER     # <- The v01 HCR scalar ...
+coHCR$TAC_Y1         # <- The TAC for the subsequent year !!!
+}
 
 
 }
