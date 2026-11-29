@@ -48,9 +48,10 @@ coBaseMapLM_VMS_ <- SEAFO::maps_dynamic.add.layer.points.data.vms(
 
 ####   3.2 - Plot the CPUE Data Layer ...   ####
 ####   Install a special R Leaflet Package ...
-devtools::install_github("rpruim/leaflethex")
-####
-###   Create 'Function Execution Efficiency Tracker' ( FEET ) variables here ...   ###
+devtools::install_github("rpruim/leaflethex");   # <- Required for Catch & VME Maps ...
+
+
+####   Create 'Function Execution Efficiency Tracker' ( FEET ) variables here ...   ###
 FEET_SEAFO_MAP_PP_IS_INIT_RUN <- TRUE;
 
 
@@ -69,6 +70,7 @@ lstCodeSPP <- base::list(
 # class(lstCodeSPP)
 # lstCodeSPP$ALL[1]
 
+
 # A list that defines the grouping levels for this mapping function ...
 # enGroupBY <- rf_create.env.safe.enum(AREA, VESSEL, MONTH, SPECIES, YEAR);
 lstGroupBY <- base::list(
@@ -81,6 +83,8 @@ lstGroupBY <- base::list(
 # class(lstGroupBY)
 # lstGroupBY$SPECIES
 
+
+
 ###   ENUMERATED DATA R OBJECT -  'enTypeGPS' ...   ###
 # INFO: the 'GPS Type' enum for the map plotting process ...
 enTypeGPS <- SEAFO::code_enums.create.renv.enum(
@@ -88,6 +92,7 @@ enTypeGPS <- SEAFO::code_enums.create.renv.enum(
 );   # <- R Custom Enums are abbreviated to avoid potential clashes with similarly named R Base or 3rd Party variables ...
 # class(enTypeGPS);
 # enTypeGPS$CATCH; enTypeGPS$VMS;
+
 
 ###   ENUMERATED DATA R OBJECT -  'enTypeSPP' ...   ###
 # INFO: the 'Species Type' enum for the map plotting process ...
@@ -97,6 +102,7 @@ enTypeSPP <- SEAFO::code_enums.create.renv.enum(
 # class(enTypeSPP);
 # enTypeSPP$ALL; enTypeSPP$VME;
 
+
 ###   ENUMERATED DATA R OBJECT -  'enModeHexAGGR' ...   ###
 # INFO: the 'Leaflet HEX Aggregation Mode/Type' enum for the map plotting process ...
 enModeHexAGGR <- SEAFO::code_enums.create.renv.enum(
@@ -104,6 +110,7 @@ enModeHexAGGR <- SEAFO::code_enums.create.renv.enum(
 );   # <- R Custom Enums are abbreviated to avoid potential clashes with similarly named R Base or 3rd Party variables ...
 # class(enModeHexAGGR);
 # enModeHexAGGR$MEAN; enModeHexAGGR$COUNT;
+
 
 ###   ENUMERATED DATA R OBJECT -  'enGroupBY' ...   ###
 # INFO: the 'Group By' enum for the map facet plotting process ...
@@ -113,6 +120,7 @@ enGroupBY <- SEAFO::code_enums.create.renv.enum(
 # class(enGroupBY);
 # enGroupBY$AREA; enGroupBY$SPECIES;
 
+
 ###   ENUMERATED DATA R OBJECT -  'enShowRTE' ...   ###
 # INFO: the 'Show Rate' enum for the hex grid map layer ...
 enShowRTE <- SEAFO::code_enums.create.renv.enum(
@@ -120,3 +128,11 @@ enShowRTE <- SEAFO::code_enums.create.renv.enum(
 );   # <- R Custom Enums are abbreviated to avoid potential clashes with similarly named R Base or 3rd Party variables ...
 # class(enShowRTE);
 # enShowRTE$AREA; enShowRTE$SPECIES;
+
+
+### Compile the actual Catch (CPUE) Map ...
+coBaseMapLM_CPUE_ <- SEAFO::maps_dynamic.add.layer.points.cpue(
+
+)
+#
+#

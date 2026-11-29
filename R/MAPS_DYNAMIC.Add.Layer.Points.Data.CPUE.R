@@ -293,11 +293,11 @@
   leafMap=NULL, sFileGPS=NULL, sPathData=NULL, sVarY='Total_Catch_Weight_kg', sVarLAT='Start_Set_Latitude',
   sVarLON='Start_Set_Longitude', sGroupBySelect='NONE', enModeHexAggr=enModeHexAGGR$SUM, bShowHexGrid=FALSE,
   enTypeGPS=enTypeGPS$CATCH, vsPlotSPP=lstCodeSPP$YHI, sGroupBy=lstGroupBY$YEAR, sTitleLyrCntrlr="SEAFO CA Map Layers",
-  lstLocControls=lstMapLOC$TOPLEFT, bSaveMap=FALSE, bSingleMap=TRUE, sPlotRate=enShowRTE$NONE, bShowLabels=TRUE, sLabelsFull=FALSE,
+  lstLocControls="left", bSaveMap=FALSE, bSingleMap=TRUE, sPlotRate=enShowRTE$NONE, bShowLabels=TRUE, sLabelsFull=FALSE,
   bShowLyrCntrlr=TRUE, bPrintInfoRF=FALSE, bPrintArgsRF=FALSE, bPrintStatusRF=FALSE
 ) {
   startEGLN_ <- 101;   # <- DO NOT DELETE OR MOVE !! <- Must ALWAYS BE on the very 1st line of the function body !!
-
+  # lstMapLOC$TOPLEFT
   ###   Define the number of Editor lines (i.e. 'LineQTY') taken up by the Function Arguments ...   ###
   funcArgsLineQTY_ <- 4;   # <- DO NOT DELETE OR MOVE !!!
 
@@ -452,10 +452,11 @@
 
   ####---   1.8 - Internal Helper Functions   ---####
   ###   Function that suppresses the default R (non-assignment) function 'output print' behaviour ...   ###
-  'rf_suppress.output' <- function(varIN=NULL) {
+  rf_suppress.output <- function(varIN=NULL) {
     if (is.null(varIN)) {
-      base::message(base::cat(crayon::red(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | ARGUMENT [ varIN ] CANNOT BE NULL !!!'))))
-      base::stop(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(), ' | ', tagFull," script terminated [ reason: 'varIN' == NULL ]."))
+      base::message(base::cat(crayon::red(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 457,' | ARGUMENT [ varIN ] CANNOT BE NULL !!!'))))
+      base::stop(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 458, ' | ', tagFull," script terminated [ reason: 'varIN' == NULL ]."))
+      # base::stop(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(), ' | ', tagFull," script terminated [ reason: 'varIN' == NULL ]."))
     } else {
       sink(nullfile());   # suppress output behaviour ( 'nullfile()' should work on both Linux and Windows systems ) ...
       varIN;              # simply return the input variable to the function call ...
@@ -465,7 +466,7 @@
 
 
   ###   Function that extracts the Editor Gutter Line Number - EGLN (at the line location from which the function was called) ...   ###
-  'rf_get.egln' <- function (nScriptStartEGLN=startEGLN_) {
+  rf_get.egln <- function (nScriptStartEGLN=startEGLN_) {
     x <- base::.traceback(x = 1);
     editorGutterLineNumber_ <- if (!is.null(srcref <- attr(x[[1]], 'srcref'))) {
       srcfile <- base::attr(srcref, 'srcfile');
@@ -538,23 +539,23 @@
 
       # Check that the Leaflet Map [argument] is not NULL ...
       if (base::is.null(leafMap)) {
-        base::message(base::cat(crayon::red(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | ARGUMENT [ leafMap ] CANNOT BE NULL !!!'))));
-        base::stop(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(), ' | ', TAG_FUNC_ID_LONG_," script terminated [ reason: 'leafMap' == NULL ]."));
+        base::message(base::cat(crayon::red(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 542,' | ARGUMENT [ leafMap ] CANNOT BE NULL !!!'))));
+        base::stop(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 543, ' | ', TAG_FUNC_ID_LONG_," script terminated [ reason: 'leafMap' == NULL ]."));
       }
 
       # Check that the GPS Data File [argument] is not NULL ...
       sFileGPS_ <- sFileGPS;
       if (base::is.null(sFileGPS)) {
-        base::message(base::cat(crayon::red(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | ARGUMENT [ sFileGPS ] CANNOT BE NULL !!!'))));
-        base::stop(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(), ' | ', TAG_FUNC_ID_LONG_," script terminated [ reason: 'sFileGPS' == NULL ]."));
+        base::message(base::cat(crayon::red(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 549,' | ARGUMENT [ sFileGPS ] CANNOT BE NULL !!!'))));
+        base::stop(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 550, ' | ', TAG_FUNC_ID_LONG_," script terminated [ reason: 'sFileGPS' == NULL ]."));
       }
 
       # Check that the GPS Data File Path [argument] is not NULL ...
       sPathData_ <- sPathData;
       if (base::is.null(sPathData)) {
         sPathData_ <- "./02. Map Inputs/01. GPS Data/";
-        base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | ARGUMENT [ sPathData ] WAS NULL !!!'))));
-        base::message(base::cat(crayon::yellow(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | ARGUMENT [ sPathData ] SET TO DEFAULT VALUE -> "', sPathData_,'" !!!'))));
+        base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 557,' | ARGUMENT [ sPathData ] WAS NULL !!!'))));
+        base::message(base::cat(crayon::yellow(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 558,' | ARGUMENT [ sPathData ] SET TO DEFAULT VALUE -> "', sPathData_,'" !!!'))));
       }
 
 
@@ -565,7 +566,7 @@
 
       ####---   SECTION 3 - Execute Function Code Logic   ---####
       ####---   3.1 - Import GPS Input Data   ---####
-      base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | READ INPUT GPS DATA SET ...'))));
+      base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 569,' | READ INPUT GPS DATA SET ...'))));
       dfInGPS_ <- utils::read.csv(base::file.path(sPathData_, sFileGPS));
 
 
@@ -574,16 +575,16 @@
 
       ####---   3.2 - Compile the Actual Map[s]   ---####
       leafMapOut_ <- leafMap; vsCntrlLYRs_ <- NULL; lyrId_FINAL_ <- NULL; sTitleLyrCntrlr_ <- sTitleLyrCntrlr;
-      base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | CHECK GPS DATA TYPE ...'))))
+      base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 578,' | CHECK GPS DATA TYPE ...'))))
       ###? if (enTypeGPS == enTypeGPS$CATCH) {
-      base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | CHECK MAP SAVE LOGICAL STATE ...'))))
+      base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 580,' | CHECK MAP SAVE LOGICAL STATE ...'))))
       if (!bSaveMap) {   # <- DO NOT SAVE the final (output) map[s] to the appropriate locations (has implication for plotting on a SINGLE MAP or not) ...
-        base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | CHECK HEX GRID LOGICAL STATE ...'))))
+        base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 582,' | CHECK HEX GRID LOGICAL STATE ...'))))
 
-        base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | CHECK GROUP BY SELECT STATUS ...'))))
+        base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 584,' | CHECK GROUP BY SELECT STATUS ...'))))
         if (sGroupBySelect == 'NONE') {   # <- DO NOT SELECT or FILTER any of the 'GroupBy' variable levels or values (i.e. USE THE FULL GROUPBY DATA SET) ...
           if (vsPlotSPP[1] != lstCodeSPP$ALL[1]) {
-            base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | APPLY SPECIES DATA SELECTION REQUEST [ SINGLE ] ...'))))
+            base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 587,' | APPLY SPECIES DATA SELECTION REQUEST [ SINGLE ] ...'))))
             dfInGPS_ <- subset(dfInGPS_, SP_Scientific_Name == vsPlotSPP[1])
 
             if (vsPlotSPP[1] == lstCodeSPP$TOP[1]) {
@@ -592,13 +593,13 @@
               sTitleLyrCntrlr_ <- 'SEAFO - Deep-sea red crab'
             }
 
-            base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | APPLY GROUP BY CODE LOGIC - PART 1 of 3 ...'))))
+            base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 596,' | APPLY GROUP BY CODE LOGIC - PART 1 of 3 ...'))))
             vsGroupByVars_ <- unique(as.factor(dfInGPS_[[sGroupBy]]))
             vsColrs_ <-  hcl.colors(length(vsGroupByVars_), palette = "viridis", alpha = NULL, rev = FALSE, fixup = TRUE)
             vsGroupByVars_ <- vsGroupByVars_[order(vsGroupByVars_, na.last=TRUE, decreasing=T)]
             # print(paste0(paste0('Group By Levels [ ', vsPlotSPP[3],' ]: { ' , vsGroupByVars_, ' }'), collapse = ", "))
 
-            base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | APPLY GROUP BY CODE LOGIC - PART 2 of 3 ...'))))
+            base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 602,' | APPLY GROUP BY CODE LOGIC - PART 2 of 3 ...'))))
             itrColrs_ <- 0;
             for (lvl in vsGroupByVars_) {
 
@@ -609,7 +610,7 @@
               dfInGPS_Sub_ <- dfInGPS_Sub_[order(as.numeric(dfInGPS_Sub_[[sVarLAT]]), decreasing = T), ]
               dfInGPS_Sub_ <- dfInGPS_Sub_[order(as.numeric(dfInGPS_Sub_[[sVarLON]]), decreasing = F), ]
 
-              base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | APPLY GROUP BY CODE LOGIC - PART 3 of 3 ...'))))
+              base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 613,' | APPLY GROUP BY CODE LOGIC - PART 3 of 3 ...'))))
               if (sPlotRate == enShowRTE$NONE) {
 
                 leafMapOut_ <- leaflet::addCircleMarkers(
@@ -632,7 +633,7 @@
 
 
 
-            base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | COMPILING HEX-BINNED DATA - PART 1 of 3 !!!'))))
+            base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 636,' | COMPILING HEX-BINNED DATA - PART 1 of 3 !!!'))))
             if (bShowHexGrid) {
 
               for (row in 1:nrow(dfInGPS_)) {
@@ -641,7 +642,7 @@
                 base::print(dfInGPS_$HexVal[row])
               }
 
-              base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | COMPILING HEX-BINNED DATA - PART 2 of 3 !!!'))))
+              base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 645,' | COMPILING HEX-BINNED DATA - PART 2 of 3 !!!'))))
               dfInGPS_$lat <- dfInGPS_[[sVarLAT]]
               dfInGPS_$lng <- dfInGPS_[[sVarLON]]
 
@@ -660,7 +661,7 @@
               ###   sHexAggrMode_ <- "sum"
               ### );
 
-              base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | COMPILING HEX-BINNED DATA - PART 3 of 3 !!!'))))
+              base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 664,' | COMPILING HEX-BINNED DATA - PART 3 of 3 !!!'))))
               leafMapOut_ <- leaflethex::addHexbin(
                 duration = 28,
                 map = leafMapOut_, data = dfInGPS_, uniformSize = TRUE, opacity = 0.28, # group = lyrId_FINAL_,
@@ -674,7 +675,7 @@
               base::cat(
                 crayon::blue(
                   base::paste0(
-                    ' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),
+                    ' --> ', TAG_FUNC_ID_SHORT_, ' ', 678,
                     ' | APPLY SPECIES DATA SELECTION REQUEST [ ALL ] ...'
                   )
                 )
@@ -710,7 +711,7 @@
 
 
       ####---   3.2 - Convert Polygon Data into Map Layers   ---####
-      base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | CONVERT IMPORTED POLYGON DATA INTO MAP LAYERS ...'))))
+      base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 714,' | CONVERT IMPORTED POLYGON DATA INTO MAP LAYERS ...'))))
 
       ####---   3.2 A - Sort the SEAFO CA Data Layer by Area ID   ---####
       # dfSeafoCA_ <- dfSeafoCA_[base::order(dfSeafoCA_$ET_ID), ]   # Sorts the row data in Alpha-Numeric (ascending order) based on the 'ET_ID' Variable [column] Values !!
@@ -731,7 +732,7 @@
       # )
       # base::class(sfLyr_EEZs_)
       # raster::head(sfLyr_EEZs_, 7)
-      base::message(base::cat(crayon::cyan(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | Converted Exclusive Economic Zones (EEZs) Data to Map Layer !!!'))))
+      base::message(base::cat(crayon::cyan(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 735,' | Converted Exclusive Economic Zones (EEZs) Data to Map Layer !!!'))))
 
       ####---   3.2 D - Add 'SF' Headers to Polygon Data Frames _ SEAFO CA _   ---####
       # base::names(dfSeafoCA_)
@@ -746,7 +747,7 @@
       # )
       # base::class(sfLyr_SEAFO_CA_)
       # raster::head(sfLyr_SEAFO_CA_, 7)
-      base::message(base::cat(crayon::cyan(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | Converted SEAFO Convention Area (SEAFO CA) Data to Map Layer !!!'))))
+      base::message(base::cat(crayon::cyan(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 750,' | Converted SEAFO Convention Area (SEAFO CA) Data to Map Layer !!!'))))
 
       ####---   3.2 D - Add 'SF' Headers to Polygon Data Frames _ SEAFO Closed Areas _   ---####
       # base::names(dfSeafoCLAs_)
@@ -761,7 +762,7 @@
       # )
       # base::class(sfLyr_SEAFO_CLAs_)
       # base::head(sfLyr_SEAFO_CLAs_, 7)
-      base::message(base::cat(crayon::cyan(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | Converted SEAFO CLosed Areas (SEAFO CLAs) Data to Map Layer !!!'))))
+      base::message(base::cat(crayon::cyan(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 765,' | Converted SEAFO CLosed Areas (SEAFO CLAs) Data to Map Layer !!!'))))
 
 
       ###   < --- --- --- >   ####
@@ -778,7 +779,7 @@
 
 
       ####---   3.4 - Compile Leaflet Base Map   ---####
-      base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | COMPILE LEAFLET BASEMAP ...'))))
+      base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 782,' | COMPILE LEAFLET BASEMAP ...'))))
 
       ####---   3.4 A - Initialize Map Control Layers Vector   ---####
       # lyrId_CA_ <- 'SEAFO CA (v01, 2008)'
@@ -838,7 +839,7 @@
 
 
       ####---   3.5 - Add Base Map Layers   ---####
-      base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | FINALIZE LEAFLET BASEMAP LAYERS ...'))))
+      base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 842,' | FINALIZE LEAFLET BASEMAP LAYERS ...'))))
 
       ####---   3.5 A - Add Map Layer _ SEAFO CA _   ---####
       # if (bShowCA) {
@@ -945,7 +946,7 @@
       sDateTimeSTOP_ <- base::Sys.time();
       funcExeDur_ <- base::difftime(sDateTimeSTOP_, sDateTimeSTART_, units='secs');
       infoExecTime_ <- base::paste0('FUNCTION EXECUTION TIME: ', base::round(funcExeDur_, 3), ' seconds');
-      base::message(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(), ' | ', 'CUSTOM FUNCTION [ ', TAG_FUNC_ID_LONG_, ' ] ', 'STOPPED [ ', base::format(sDateTimeSTOP_, sDateTimeFormat_),' - ', infoExecTime_, ' ]'));
+      base::message(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 949, ' | ', 'CUSTOM FUNCTION [ ', TAG_FUNC_ID_LONG_, ' ] ', 'STOPPED [ ', base::format(sDateTimeSTOP_, sDateTimeFormat_),' - ', infoExecTime_, ' ]'));
     }
 
     # Hand over the final result[s] to the function call ...

@@ -18,7 +18,7 @@ maps_dynamic.add.layer.points.cpue(
   vsPlotSPP = lstCodeSPP$YHI,
   sGroupBy = lstGroupBY$YEAR,
   sTitleLyrCntrlr = "SEAFO CA Map Layers",
-  lstLocControls = lstMapLOC$TOPLEFT,
+  lstLocControls = "left",
   bSaveMap = FALSE,
   bSingleMap = TRUE,
   sPlotRate = enShowRTE$NONE,
