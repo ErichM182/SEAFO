@@ -7,10 +7,10 @@
 -> LAST CODE PUSH (Code-Check and/or Code-Commit) INFORMATION (NB Stats) ...
 > R-Library (Project ID): `SEAFO` 
 > Code Push TYPE  ==>  DEVELOPMENT (act-dev) Release
-> Code Push TIME  ==>  26 Nov 2026 @ 10:52:15.885 CAT
+> Code Push TIME  ==>  29 Nov 2026 @ 16:23:29.264 CAT
 > Code Push PRODUCTION VERSION #  ==>  0.0.7     (prod-release)
-> Code Push ACTIVE-DEV VERSION #  ==>  0.0.7.03  (devs-release)
-> Code Base FINGERPRINT  ==>  1a4535924f76a8f9cff8726cf6f132b3   (md5: pkg assets + docs assets)
+> Code Push ACTIVE-DEV VERSION #  ==>  0.0.7.23  (devs-release)
+> Code Base FINGERPRINT  ==>  3edd4e44f9b60907808c44c034c081f6   (md5: pkg assets + docs assets)
 
 
 
@@ -27,21 +27,22 @@
 
 
 -> LAST CHANGES: The last updated files from the `SEAFO` R-Library Project [ n: 7 ] ...
-> 2026.11.26 @ 10:52:02  ==>  SEAFO::MAPS_DYNAMIC.Add.Layer.Points.Data.CPUE.R
+> 2026.11.29 @ 16:23:23  ==>  SEAFO::DATA_HCRs_Calc.TAC.Via.V01.HCR.R
+> 2026.11.26 @ 11:26:06  ==>  SEAFO::MAPS_DYNAMIC.Add.Layer.Points.Data.CPUE.R
 > 2026.11.26 @ 06:55:32  ==>  SEAFO::MAPS_DYNAMIC.Add.Layer.Points.Data.VMS.R
 > 2026.11.26 @ 00:48:05  ==>  SEAFO::MAPS_STATIC.Compile.Basemap.R
 > 2026.11.26 @ 00:48:05  ==>  SEAFO::DEVS.Check.Code.Specs.R
 > 2026.11.26 @ 00:48:05  ==>  SEAFO::INFO.Post.Func.Self.ID.R
 > 2026.11.26 @ 00:48:05  ==>  SEAFO::MAPS_DYNAMIC.Compile.Basemap.R
-> 2026.11.23 @ 07:54:29  ==>  SEAFO::DEVS.Patch.Code.Dev.Trckr.File.R
 
 
 
--> DEPENDENCIES: 3rd Party R Packages used (as DEPs) in this R-Library Project [ n: 11 ] ...
+-> DEPENDENCIES: 3rd Party R Packages used (as DEPs) in this R-Library Project [ n: 12 ] ...
 > beepr v2.0
 > desc v1.4.3
 > devtools v2.5.2
 > here v1.0.2
+> ggplot2 v4.0.3
 > htmlwidgets v1.6.4
 > jsonlite v2.0.0
 > leaflet v2.2.3
