@@ -10,6 +10,15 @@
 utils::globalVariables(
   base::c("dfSEAFO_CA", "dfSEAFO_ClosedAreas", "dfSEAFO_EEZv11")
 );
+# ### ### ###
+###    NB: the TWO "Advanced Mode" plots of `data_hcrs_calc.tac.via.v01.hcr()` are compiled
+###        with `ggplot2::aes()`, which captures the <column> names listed below BEFORE they
+###        exist as objects in the <evaluation> frame (i.e. they are columns of the `data`
+###        argument, not global objects). Registering them here silences the "no visible binding
+###        for global variable" NOTEs that `R CMD check` would otherwise report !!!
+utils::globalVariables(
+  base::c("Year", "CPUE", "Fit")
+);
 
 
 #? ### ### ### ### ### ### ###

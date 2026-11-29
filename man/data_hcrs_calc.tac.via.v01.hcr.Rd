@@ -7,15 +7,15 @@
 data_hcrs_calc.tac.via.v01.hcr(
   dfRawCPUEs = NULL,
   sbComputeSlope = FALSE,
+  snCurrTAC = NULL,
+  snSlopeCPUE = -0.0026871,
+  sbPrintPlots = TRUE,
   ssVarCatch = "Catch_t",
   ssVarEffort = "Effort_pots",
   ssVarYear = "Years",
-  snTACy = NULL,
-  snSlopeCPUE = -0.0026871,
-  sbPrintPlots = TRUE,
-  vsPlotTitles = c("Plot01", "Plot02"),
   ssColorPoints = "black",
   ssColorLine = "black",
+  vsPlotTitles = c("Title - Plot01", "Title - Plot02"),
   ssLabelAxisY = "CPUE (kg/pot)",
   ssLabelAxisX = "Years"
 )
@@ -31,6 +31,21 @@ the function runs in \verb{Basic Mode} and applies the CPUE slope handed to it
 via \code{snSlopeCPUE}; when \code{TRUE} it runs in \verb{Advanced Mode} and derives the
 slope from \code{dfRawCPUEs} (default: \code{FALSE}).}
 
+\item{snCurrTAC}{(\link{numeric}) a Numeric value that specifies the current TAC (i.e. \code{TACy}, the
+TAC in force for the terminal year of the series) to which the HCR scalar is
+applied. When set to \code{NULL} the function falls back to the total catch of the
+terminal fishing year in \code{dfRawCPUEs}, when that data is available (default:
+\code{NULL}).}
+
+\item{snSlopeCPUE}{(\link{numeric}) a Numeric value that specifies the CPUE slope to which the v01 HCR
+is applied in \verb{Basic Mode} (default: \code{-0.0026871}). This value is ignored in
+\verb{Advanced Mode}, where the slope is computed from \code{dfRawCPUEs}.}
+
+\item{sbPrintPlots}{(\link{logical}) a Boolean value that specifies whether the two \verb{Advanced Mode}
+plots (i.e. the CPUE Plot and the HCR Plot) should be printed to the active
+graphics device (default: \code{TRUE}). The plots are built either way and are
+always returned in the \code{PLOT_CPUE} / \code{PLOT_HCR} components.}
+
 \item{ssVarCatch}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that specifies
 the name of the \code{catch} variable (column) in \code{dfRawCPUEs} (default:
 \code{"Catch_t"}). Only used in \verb{Advanced Mode}.}
@@ -43,24 +58,6 @@ specifies the name of the \code{effort} variable (column) in \code{dfRawCPUEs} (
 the name of the \code{year} variable (column) in \code{dfRawCPUEs}. Its values must be
 numeric or numeric-coercible (default: \code{"Years"}). Only used in \verb{Advanced Mode}.}
 
-\item{snTACy}{(\link{numeric}) a Numeric value that specifies the current TAC (i.e. \code{TACy}, the TAC in
-force for the terminal year of the series) to which the HCR scalar is applied. When
-set to \code{NULL} the function falls back to the total catch of the terminal fishing
-year in \code{dfRawCPUEs}, when that data is available (default: \code{NULL}).}
-
-\item{snSlopeCPUE}{(\link{numeric}) a Numeric value that specifies the CPUE slope to which the v01 HCR
-is applied in \verb{Basic Mode} (default: \code{-0.0026871}). This value is ignored in
-\verb{Advanced Mode}, where the slope is computed from \code{dfRawCPUEs}.}
-
-\item{sbPrintPlots}{(\link{logical}) a Boolean value that specifies whether the two \verb{Advanced Mode}
-plots (i.e. the CPUE Plot and the HCR Plot) should be drawn to the active
-graphics device (default: \code{TRUE}).}
-
-\item{vsPlotTitles}{(\link{character}) a Text (i.e. \link{character} \link{vector}) value that specifies the
-titles of the CPUE Plot (\code{vsPlotTitles[1]}) and the HCR Plot
-(\code{vsPlotTitles[2]}). A single value is used to derive both titles (default:
-\code{c("Plot01", "Plot02")}).}
-
 \item{ssColorPoints}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that
 specifies the colour of the observed CPUE points on both plots (default:
 \code{"black"}).}
@@ -68,6 +65,11 @@ specifies the colour of the observed CPUE points on both plots (default:
 \item{ssColorLine}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that
 specifies the colour of the fitted CPUE trend line on both plots (default:
 \code{"black"}).}
+
+\item{vsPlotTitles}{(\link{character}) a Text (i.e. \link{character} \link{vector}) value that specifies the
+titles of the CPUE Plot (\code{vsPlotTitles[1]}) and the HCR Plot
+(\code{vsPlotTitles[2]}). A single value is used to derive both titles (default:
+\code{c("Plot01", "Plot02")}).}
 
 \item{ssLabelAxisY}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that
 specifies the label of the Y axis on both plots (default: \code{"Catch (t)"}).}
@@ -89,7 +91,10 @@ a non-negative slope, \code{2} for a negative slope) and the resulting HCR scala
 full annually aggregated CPUE table and its terminal-five subset (both are \code{NULL} in
 \verb{Basic Mode});
 \item \code{SLOPE_STATS} - a \link{list} with the number of points fitted (\code{N}), the coefficient of
-determination (\code{R2}), the standard error of the slope (\code{SE}) and its p-value (\code{PVALUE}).
+determination (\code{R2}), the standard error of the slope (\code{SE}) and its p-value (\code{PVALUE});
+\item \code{PLOT_CPUE} / \code{PLOT_HCR} - the two \verb{Advanced Mode} plots as \code{\link[ggplot2:ggplot]{ggplot2::ggplot()}} objects (both
+are \code{NULL} in \verb{Basic Mode}); they are printed to the active graphics device when
+\code{sbPrintPlots = TRUE} and are always returned so that they can be saved or restyled.
 }
 
 The function also prints a one-line summary to the active R console (via
@@ -119,9 +124,9 @@ to signify more responsive management action. \if{html}{\out{<br>}} \if{html}{\o
 The function operates in two modes: \if{html}{\out{<br>}}
 \enumerate{
 \item \verb{Basic Mode} (\code{sbComputeSlope = FALSE}): 1A - the user provides the CPUE slope value (via
-\code{snSlopeCPUE}) and the current TAC (via \code{snTACy}) and runs the function. The function applies
-the v01 HCR to that slope, returns the result as an output and prints the result to the R
-console as well. \if{html}{\out{<br>}}
+\code{snSlopeCPUE}) and the current TAC (via \code{snCurrTAC}) and runs the function. The function
+applies the v01 HCR to that slope, returns the result as an output and prints the result to
+the R console as well. \if{html}{\out{<br>}}
 \item \verb{Advanced Mode} (\code{sbComputeSlope = TRUE}): 2A - the user provides an input data frame (via
 \code{dfRawCPUEs}) containing the raw (i.e. complete & unprocessed set-by-set) catch and effort
 data; 2B - the user defines the \code{catch}, \code{effort} & \code{year} variable names of the input data
@@ -130,7 +135,7 @@ frame via \code{ssVarCatch}, \code{ssVarEffort} & \code{ssVarYear}, respectively
 will then: 1. compile the annually aggregated CPUE results for the entire \code{ssVarYear} series
 provided; 2. calculate the slope on the tail-end (i.e. terminal five fishing years) of the
 time series, and 3. run the HCR calculation using the computed CPUE slope value. In
-\verb{Advanced Mode} the function also compiles & outputs (returns) two plots: \if{html}{\out{<br>}}
+\verb{Advanced Mode} the function also compiles & outputs (returns) two \code{ggplot2} plots: \if{html}{\out{<br>}}
 \itemize{
 \item CPUE Plot: the computed CPUE series (with optional trend line across terminal five fishing
 years of plot); and \if{html}{\out{<br>}}
@@ -160,10 +165,10 @@ raised; fewer than two usable terminal years is an error and the function return
 
 \subsection{The current TAC (\code{TACy})}{
 
-The formula needs a base TAC, supplied through \code{snTACy}. When \code{snTACy} is \code{NULL} the function
-falls back to the \emph{total catch of the terminal fishing year} in \code{dfRawCPUEs} (the standard
-data-limited proxy for the TAC in force), and records that choice in the \code{TAC_Y_SOURCE}
-component of the result. When neither a \code{snTACy} value nor catch data is available (i.e. a
+The formula needs a base TAC, supplied through \code{snCurrTAC}. When \code{snCurrTAC} is \code{NULL} the
+function falls back to the \emph{total catch of the terminal fishing year} in \code{dfRawCPUEs} (the
+standard data-limited proxy for the TAC in force), and records that choice in the \code{TAC_Y_SOURCE}
+component of the result. When neither a \code{snCurrTAC} value nor catch data is available (i.e. a
 \verb{Basic Mode} call that supplies only a slope) the HCR scalar is still computed and returned, but
 \code{TAC_Y} and \code{TAC_Y1} are returned as \code{NA_real_} and the console note says so. No cap is applied
 to the year-on-year change, so a strongly negative slope can produce a non-positive multiplier
@@ -172,14 +177,18 @@ to the year-on-year change, so a strongly negative slope can produce a non-posit
 
 \subsection{Plots (\verb{Advanced Mode})}{
 
-When \code{sbPrintPlots = TRUE} two plots are drawn to the active graphics device: the \emph{CPUE Plot}
-(the full aggregated CPUE series as points, overlaid with a dashed trend line spanning only the
-terminal five years) and the \emph{HCR Plot} (the terminal-five CPUEs with the fitted trend line and
-the slope, lambda, multiplier, R-squared, \code{TACy} and \code{TACy+1} statistics in the legend). The
-data behind both plots is returned in \code{CPUE_TABLE} and \code{CPUE_TERMINAL} so that either can be
-reproduced or customised. \code{ssColorPoints} colours the observed CPUE points and \code{ssColorLine}
-colours the fitted trend line; \code{vsPlotTitles[1]} and \code{vsPlotTitles[2]} title the two plots and
-\code{ssLabelAxisX} / \code{ssLabelAxisY} label their axes.
+The two plots are assembled with \pkg{ggplot2} and are \emph{always} built in \verb{Advanced Mode}, then
+returned as \code{ggplot} objects in the \code{PLOT_CPUE} and \code{PLOT_HCR} components of the result so that
+they can be re-printed, saved (e.g. via \code{\link[ggplot2:ggsave]{ggplot2::ggsave()}}) or restyled afterwards. The \emph{CPUE
+Plot} shows the full aggregated CPUE series as points, overlaid with a dashed trend line
+spanning only the terminal five years, and the \emph{HCR Plot} zooms in on the terminal-five CPUEs
+and carries the fitted trend line plus the slope, lambda, multiplier, R-squared, \code{TACy} and
+\code{TACy+1} statistics in its caption. Both objects are printed to the active graphics device when
+\code{sbPrintPlots = TRUE} (they are built but \emph{not} printed when it is \code{FALSE}).
+\code{ssColorPoints} colours the observed CPUE points and \code{ssColorLine} colours the fitted trend
+line; \code{vsPlotTitles[1]} and \code{vsPlotTitles[2]} title the two plots and \code{ssLabelAxisX} /
+\code{ssLabelAxisY} label their axes. In \verb{Basic Mode} both plot components are \code{NULL} (there is no
+aggregated series to draw), and \code{sbPrintPlots} has no effect.
 }
 }
 \examples{
@@ -189,7 +198,7 @@ library(SEAFO)   # <- Ensures the `SEAFO` library is <already> installed locally
 
 SEAFO::data_hcrs_calc.tac.via.v01.hcr(
   snSlopeCPUE = -0.0026871,   # <- The CPUE slope (negative -> lambda == 2) ...
-  snTACy      = 2500          # <- The current TAC (t) -> TAC(y+1) = 2486.56 t !!!
+  snCurrTAC   = 2500          # <- The current TAC (t) -> TAC(y+1) = 2486.56 t !!!
 )
 
 
@@ -200,7 +209,7 @@ SEAFO::data_hcrs_calc.tac.via.v01.hcr(snSlopeCPUE = 0.004)
 ### ADVANCED MODE: derive the slope from the packaged demonstration CPUE data ...
 ### (NB: the demonstration file has no `Effort_pots` column, so the effort column is
 ###  mapped onto the number of hooks - replace it with your own effort variable.)
-dfCPUE <- utils::read.csv("data/dfSEAFO_GPS_CPUE.csv")
+dfCPUE <- utils::read.csv("data/dfSEAFO_GPS_CPUE.csv", check.names = FALSE)
 dfCPUE$Effort_hooks <- 1   # <- Stand-in effort so that the example runs end-to-end !!!
 
 coHCR <- SEAFO::data_hcrs_calc.tac.via.v01.hcr(
@@ -209,13 +218,15 @@ coHCR <- SEAFO::data_hcrs_calc.tac.via.v01.hcr(
   ssVarCatch     = "Total Catch Weight kg",
   ssVarEffort    = "Effort_hooks",
   ssVarYear      = "Year",
-  snTACy         = 2500,                       # <- Current TAC (t) ...
+  snCurrTAC      = 2500,                       # <- Current TAC (t) ...
   vsPlotTitles   = c("CPUE series", "HCR slope"),
   ssLabelAxisY   = "CPUE (kg per hook)"
 )
 coHCR$SLOPE_CPUE     # <- The slope fitted to the terminal five fishing years ...
 coHCR$MULTIPLIER     # <- The v01 HCR scalar ...
 coHCR$TAC_Y1         # <- The TAC for the subsequent year !!!
+coHCR$PLOT_CPUE      # <- The CPUE Plot (a `ggplot` object) ...
+coHCR$PLOT_HCR       # <- The HCR Plot (a `ggplot` object) !!!
 }
 
 

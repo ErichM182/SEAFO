@@ -429,6 +429,10 @@ coBaseMapLM_CPUE_ <- SEAFO::maps_dynamic.add.layer.points.cpue(
 #
 
 
+SEAFO::data_hcrs_calc.tac.via.v01.hcr(
+ # snCurrTAC = 162
+)
+
 
 
 
