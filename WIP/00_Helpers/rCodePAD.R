@@ -4,8 +4,8 @@
 
 
 ###   R Project Development <Run-Time Mode> Trackers   ###
-RCT_IS_DEBUG_RT_MODE_   <- F;   # <- The `DEBUG` <dev> Run-Time Mode Tracker ...
-RCT_IS_VERBOSE_RT_MODE_ <- F;   # <- The `VERBOSE` <dev> Run-Time Mode Tracker ...
+RCT_IS_DEBUG_RT_MODE_   <- FALSE;   # <- The `DEBUG` <dev> Run-Time Mode Tracker ...
+RCT_IS_VERBOSE_RT_MODE_ <- FALSE;   # <- The `VERBOSE` <dev> Run-Time Mode Tracker ...
 
 
 ### R Library CRAN Code and Documentation Checking Function ...
@@ -430,6 +430,7 @@ coBaseMapLM_CPUE_ <- SEAFO::maps_dynamic.add.layer.points.cpue(
 
 
 SEAFO::data_hcrs_calc.tac.via.v01.hcr(
+  # sbRunSelfID = T
  # snCurrTAC = 162
 )
 

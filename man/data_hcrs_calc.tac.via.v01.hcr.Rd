@@ -6,9 +6,9 @@
 \usage{
 data_hcrs_calc.tac.via.v01.hcr(
   dfRawCPUEs = NULL,
-  sbComputeSlope = FALSE,
+  sbBasicMode = TRUE,
   snCurrTAC = NULL,
-  snSlopeCPUE = -0.0026871,
+  snSlopeCPUE = NULL,
   sbPrintPlots = TRUE,
   ssVarCatch = "Catch_t",
   ssVarEffort = "Effort_pots",
@@ -17,7 +17,9 @@ data_hcrs_calc.tac.via.v01.hcr(
   ssColorLine = "black",
   vsPlotTitles = c("Title - Plot01", "Title - Plot02"),
   ssLabelAxisY = "CPUE (kg/pot)",
-  ssLabelAxisX = "Years"
+  ssLabelAxisX = "Years",
+  snCapFlucPercTAC = 5,
+  ...
 )
 }
 \arguments{
@@ -26,7 +28,7 @@ set-by-set) catch and effort data used by \verb{Advanced Mode}. It must contain 
 least the three columns named by \code{ssVarCatch}, \code{ssVarEffort} and \code{ssVarYear}.
 It is ignored in \verb{Basic Mode} (default: \code{NULL}).}
 
-\item{sbComputeSlope}{(\link{logical}) a Boolean value that selects the operating mode. When \code{FALSE}
+\item{sbBasicMode}{(\link{logical}) a Boolean value that selects the operating mode. When \code{FALSE}
 the function runs in \verb{Basic Mode} and applies the CPUE slope handed to it
 via \code{snSlopeCPUE}; when \code{TRUE} it runs in \verb{Advanced Mode} and derives the
 slope from \code{dfRawCPUEs} (default: \code{FALSE}).}
@@ -99,7 +101,7 @@ are \code{NULL} in \verb{Basic Mode}); they are printed to the active graphics d
 
 The function also prints a one-line summary to the active R console (via
 \code{\link[=info.post.note]{info.post.note()}}), and returns \code{NULL} invisibly - after raising a \link{warning} - when a
-required argument is invalid (e.g. \code{sbComputeSlope = TRUE} without a usable \code{dfRawCPUEs}).
+required argument is invalid (e.g. \code{sbBasicMode = TRUE} without a usable \code{dfRawCPUEs}).
 }
 \description{
 A SEAFO Data Function that calculates the Total Allowable Catch (TAC) for subsequent years on the
@@ -123,15 +125,15 @@ to signify more responsive management action. \if{html}{\out{<br>}} \if{html}{\o
 
 The function operates in two modes: \if{html}{\out{<br>}}
 \enumerate{
-\item \verb{Basic Mode} (\code{sbComputeSlope = FALSE}): 1A - the user provides the CPUE slope value (via
+\item \verb{Basic Mode} (\code{sbBasicMode = FALSE}): 1A - the user provides the CPUE slope value (via
 \code{snSlopeCPUE}) and the current TAC (via \code{snCurrTAC}) and runs the function. The function
 applies the v01 HCR to that slope, returns the result as an output and prints the result to
 the R console as well. \if{html}{\out{<br>}}
-\item \verb{Advanced Mode} (\code{sbComputeSlope = TRUE}): 2A - the user provides an input data frame (via
+\item \verb{Advanced Mode} (\code{sbBasicMode = TRUE}): 2A - the user provides an input data frame (via
 \code{dfRawCPUEs}) containing the raw (i.e. complete & unprocessed set-by-set) catch and effort
 data; 2B - the user defines the \code{catch}, \code{effort} & \code{year} variable names of the input data
 frame via \code{ssVarCatch}, \code{ssVarEffort} & \code{ssVarYear}, respectively; 2C - the user sets the
-\code{sbComputeSlope} function argument to a value of \code{TRUE} and runs the function. The function
+\code{sbBasicMode} function argument to a value of \code{TRUE} and runs the function. The function
 will then: 1. compile the annually aggregated CPUE results for the entire \code{ssVarYear} series
 provided; 2. calculate the slope on the tail-end (i.e. terminal five fishing years) of the
 time series, and 3. run the HCR calculation using the computed CPUE slope value. In
@@ -194,7 +196,7 @@ aggregated series to draw), and \code{sbPrintPlots} has no effect.
 \examples{
 \dontrun{
 ### BASIC MODE: apply the v01 HCR to a KNOWN CPUE slope ...
-library(SEAFO)   # <- Ensures the `SEAFO` library is <already> installed locally.
+library(SEAFO)   # <- Loads the `SEAFO` library (if <already> installed locally).
 
 SEAFO::data_hcrs_calc.tac.via.v01.hcr(
   snSlopeCPUE = -0.0026871,   # <- The CPUE slope (negative -> lambda == 2) ...
@@ -214,7 +216,7 @@ dfCPUE$Effort_hooks <- 1   # <- Stand-in effort so that the example runs end-to-
 
 coHCR <- SEAFO::data_hcrs_calc.tac.via.v01.hcr(
   dfRawCPUEs     = dfCPUE,
-  sbComputeSlope = TRUE,
+  sbBasicMode = TRUE,
   ssVarCatch     = "Total Catch Weight kg",
   ssVarEffort    = "Effort_hooks",
   ssVarYear      = "Year",
