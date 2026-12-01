@@ -19,7 +19,7 @@ South East Atlantic Fisheries Organisation (SEAFO)</sub>
 
 <br/>
 
-**Latest Release (Production [alpha]): `0.0.7`** &nbsp;•&nbsp; **Active Development (ActDev): `0.0.7.00`**
+**Latest Release (Production [alpha]): `0.0.7`** &nbsp;•&nbsp; **Active Development (ActDev): `0.0.7.58`**
 
 </div>
 

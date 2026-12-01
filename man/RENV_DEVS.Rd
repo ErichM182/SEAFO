@@ -34,6 +34,7 @@ Other SEAFO CONSTANTS:
 \code{\link{RENV_COLOURS}},
 \code{\link{RENV_FORMATS}},
 \code{\link{RENV_FSID}},
-\code{\link{RENV_ICONS}}
+\code{\link{RENV_ICONS}},
+\code{\link{RENV_UNITS}}
 }
 \concept{SEAFO CONSTANTS}

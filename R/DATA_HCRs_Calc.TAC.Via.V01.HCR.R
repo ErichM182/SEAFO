@@ -23,15 +23,15 @@
 #' to signify more responsive management action. <br> <br>
 #'
 #' The function operates in two modes: <br>
-#' 1. `Basic Mode` (`sbBasicMode = FALSE`): 1A - the user provides the CPUE slope value (via
+#' 1. `Basic Mode` (`sbCalcSlope = FALSE`): 1A - the user provides the CPUE slope value (via
 #'    `snSlopeCPUE`) and the current TAC (via `snCurrTAC`) and runs the function. The function
 #'    applies the v01 HCR to that slope, returns the result as an output and prints the result to
 #'    the R console as well. <br>
-#' 2. `Advanced Mode` (`sbBasicMode = TRUE`): 2A - the user provides an input data frame (via
+#' 2. `Advanced Mode` (`sbCalcSlope = TRUE`): 2A - the user provides an input data frame (via
 #'    `dfRawCPUEs`) containing the raw (i.e. complete & unprocessed set-by-set) catch and effort
 #'    data; 2B - the user defines the `catch`, `effort` & `year` variable names of the input data
 #'    frame via `ssVarCatch`, `ssVarEffort` & `ssVarYear`, respectively; 2C - the user sets the
-#'    `sbBasicMode` function argument to a value of `TRUE` and runs the function. The function
+#'    `sbCalcSlope` function argument to a value of `TRUE` and runs the function. The function
 #'    will then: 1. compile the annually aggregated CPUE results for the entire `ssVarYear` series
 #'    provided; 2. calculate the slope on the tail-end (i.e. terminal five fishing years) of the
 #'    time series, and 3. run the HCR calculation using the computed CPUE slope value. In
@@ -86,7 +86,7 @@
 #'                   set-by-set) catch and effort data used by `Advanced Mode`. It must contain at
 #'                   least the three columns named by `ssVarCatch`, `ssVarEffort` and `ssVarYear`.
 #'                   It is ignored in `Basic Mode` (default: `NULL`).
-#' @param sbBasicMode ([logical]) a Boolean value that selects the operating mode. When `FALSE`
+#' @param sbCalcSlope ([logical]) a Boolean value that selects the operating mode. When `FALSE`
 #'                       the function runs in `Basic Mode` and applies the CPUE slope handed to it
 #'                       via `snSlopeCPUE`; when `TRUE` it runs in `Advanced Mode` and derives the
 #'                       slope from `dfRawCPUEs` (default: `FALSE`).
@@ -148,7 +148,7 @@
 #'
 #' The function also prints a one-line summary to the active R console (via
 #' [SEAFO::info.post.note()]), and returns `NULL` invisibly - after raising a [warning] - when a
-#' required argument is invalid (e.g. `sbBasicMode = TRUE` without a usable `dfRawCPUEs`).
+#' required argument is invalid (e.g. `sbCalcSlope = TRUE` without a usable `dfRawCPUEs`).
 #'
 #'
 #' @examples
@@ -174,7 +174,7 @@
 #'
 #' coHCR <- SEAFO::data_hcrs_calc.tac.via.v01.hcr(
 #'   dfRawCPUEs     = dfCPUE,
-#'   sbBasicMode = TRUE,
+#'   sbCalcSlope = TRUE,
 #'   ssVarCatch     = "Total Catch Weight kg",
 #'   ssVarEffort    = "Effort_hooks",
 #'   ssVarYear      = "Year",
@@ -193,49 +193,53 @@
 #' @export
 #? ### ### ###
 "data_hcrs_calc.tac.via.v01.hcr" <- function(
-  dfRawCPUEs=NULL, sbBasicMode=TRUE, snCurrTAC=NULL, snSlopeCPUE=NULL,
-  sbPrintPlots=TRUE, ssVarCatch="Catch_t", ssVarEffort="Effort_pots", ssVarYear="Years",
-  ssColorPoints="black", ssColorLine="black", vsPlotTitles=c("Title - Plot01", "Title - Plot02"),
-  ssLabelAxisY="CPUE (kg/pot)", ssLabelAxisX="Years", snCapFlucPercTAC=5, ...
+  dfRawCPUEs=NULL, sbCalcSlope=FALSE, snCurrTAC=NULL, snSlopeCPUE=NULL, sbPrintPlots=TRUE,
+  ssVarCatch="Catch_t", ssVarEffort="Effort_pots", ssVarYear="Years", ssColorPoints="black",
+  ssColorLine="black", ssLabelAxisY="CPUE (kg/pot)", ssLabelAxisX="Years", snLimFlucPercTAC=5,
+  enCatchUnits=SEAFO::RENV_UNITS$TONNE, vsPlotTitles=c("Title - Plot01", "Title - Plot02"),
+  snCurrYear=2026, ...
 ) {
 
   base::suppressWarnings({
 
 
     ####   STEP 01 - Define "Function Self-ID" R Objects   ####
-    RCT_RUNTIME_FUNC_START_ <- base::Sys.time();                  # <- Captures <active> Date Time !!!
+    RCT_RUNTIME_FUNC_START_ <- base::Sys.time();                  # <- Capture <active> DateTime !!!
     RCT_TAG_FUNC_LIBR_ID_   <- "SEAFO";                           # <- R Library Identifier !!!
     RCT_TAG_FUNC_ID_SHORT_  <- "TAC.v01.HCR";                     # <- Function ID - SHORT !!!
     RCT_TAG_FUNC_ID_121_    <- "data_hcrs_calc.tac.via.v01.hcr";  # <- Function ID - 1:1 (121) !!!
-    RCT_TAG_FUNC_ID_LONG_   <- "SEAFO::DATA_HCRS.Calc.TAC.Via.v01.HCR";   # <- Function ID - LONG !!!
+    RCT_TAG_FUNC_ID_LONG_   <- "SEAFO::DATA_HCRS_Calc.TAC.Via.v01.HCR";   # <- Func-ID - LONG !!!
 
     RCT_INT_CELN_START_ <- 195L;   # <- The Code Editor Line Number (CELN) at which the function
-    #    OPENING <normal> brace/bracket "(" is located !!!
+                                   #    OPENING <normal> brace/bracket "(" is located !!!
     RCT_INT_CELN_STOP_  <- 697L;   # <- The Code Editor Line Number (CELN) at which the function
-    #    CLOSING <curly> brace/bracket "}" is located !!!
+                                   #    CLOSING <curly> brace/bracket "}" is located !!!
 
 
 
     ####   STEP 02 - Internalize all Function Arguments <Func-Args>   ####
-    snCurrTAC_     <- snCurrTAC;
-    ssVarYear_     <- ssVarYear;
-    dfRawCPUEs_    <- dfRawCPUEs;
-    ssVarCatch_    <- ssVarCatch;
-    sbBasicMode_   <- sbBasicMode;
-    snSlopeCPUE_   <- snSlopeCPUE;
-    ssVarEffort_   <- ssVarEffort;
-    ssColorLine_   <- ssColorLine;
-    vsPlotTitles_  <- vsPlotTitles;
-    sbPrintPlots_  <- sbPrintPlots;
-    ssLabelAxisX_  <- ssLabelAxisX;
-    ssLabelAxisY_  <- ssLabelAxisY;
-    ssColorPoints_ <- ssColorPoints;
+    snCurrTAC_        <- snCurrTAC;
+    ssVarYear_        <- ssVarYear;
+    snCurrYear_       <- snCurrYear;
+    dfRawCPUEs_       <- dfRawCPUEs;
+    ssVarCatch_       <- ssVarCatch;
+    sbCalcSlope_      <- sbCalcSlope;
+    snSlopeCPUE_      <- snSlopeCPUE;
+    ssVarEffort_      <- ssVarEffort;
+    ssColorLine_      <- ssColorLine;
+    vsPlotTitles_     <- vsPlotTitles;
+    sbPrintPlots_     <- sbPrintPlots;
+    ssLabelAxisX_     <- ssLabelAxisX;
+    ssLabelAxisY_     <- ssLabelAxisY;
+    enCatchUnits_     <- enCatchUnits;
+    ssColorPoints_    <- ssColorPoints;
+    snLimFlucPercTAC_ <- snLimFlucPercTAC;
 
     coDotsArgs_ <- base::list(...);   # <- Capture all the "DotsArgs" values here !!!
 
 
 
-    ### Run Function Self-ID (ENTRY) Notification here !!!
+    ###   Run Function Self-ID (ENTRY) Notification here !!!
     SEAFO::info.post.func.self.id(
       ssFuncSelfID = RCT_TAG_FUNC_ID_LONG_,
       csTimeStart = RCT_RUNTIME_FUNC_START_, siFuncMode01L = 1L,
@@ -255,6 +259,7 @@
     rasBaseSTOP             <- base::stop;
     rasBaseNROW             <- base::nrow;
     rasBaseORDER            <- base::order;
+    rasBaseROUND            <- base::round;
     rasBaseRANGE            <- base::range;
     rasBaseREP              <- base::rep;
     rasBaseSUM              <- base::sum;
@@ -316,27 +321,129 @@
 
 
 
-    ####   STEP 05 - Craft Function Code Logic   ####
+    ####   STEP 05 - Sequential Function Code Logic   ####
     ####   5.1 - Critical NULL Checks   ####
+    sbExitOnError_ <- FALSE;
     if (rasBaseIsNULL(snCurrTAC_)) {   # <- Current TAC null check !!!
+      sbExitOnError_ <- TRUE;
       rasSeafoPostNOTE(
         siCallCELN = rasSeafoGetCELN(
           ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
           sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 1L
         ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
         csColorBody = rasSeafoCOLORS$RedFORE, csColorHead = rasSeafoCOLORS$RedFORE,
-        ssBody = "Function Argument `snCurrTAC` is NULL !!!", ...
+        ssBody = "Function Argument [ snCurrTAC ] is NULL !!!", ...
       );
-      rasBaseRETURN(rasBaseINVISIBLE(NULL));   # <- Exit function run-time gracefully !!!
     }
 
-    snOutSLOPE_ <- NULL; snOutTAC_ <- NULL;
-    if (sbBasicMode_) {
-      snOutTAC_ <- rcf_hcr_v01.calc.tac(
-        snCurrTAC = snCurrTAC_, snSlope = snSlopeCPUE_
+    if (!sbCalcSlope_ && rasBaseIsNULL(snSlopeCPUE_)) {   # <- Input Slope null check !!!
+      sbExitOnError_ <- TRUE;
+      rasSeafoPostNOTE(
+        siCallCELN = rasSeafoGetCELN(
+          ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+          sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 2L
+        ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+        csColorBody = rasSeafoCOLORS$RedFORE, csColorHead = rasSeafoCOLORS$RedFORE,
+        ssBody = "Function Argument [ snSlopeCPUE ] is NULL !!!", ...
       );
-    } else {
+    }
 
+    if (sbCalcSlope_ && rasBaseIsNULL(dfRawCPUEs_)) {   # <- Input CPUE Data.Frame null check !!!
+      sbExitOnError_ <- TRUE;
+      rasSeafoPostNOTE(
+        siCallCELN = rasSeafoGetCELN(
+          ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+          sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 3L
+        ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+        csColorBody = rasSeafoCOLORS$RedFORE, csColorHead = rasSeafoCOLORS$RedFORE,
+        ssBody = "Function Argument [ dfRawCPUEs ] is NULL !!!", ...
+      );
+    }
+
+
+
+    ####   5.2 - Run MAIN Function Logic   ####
+    if (!sbExitOnError_) {
+
+      ### Prime the required output R objects ...
+      lsFuncRES_ <- NULL;
+
+      #### snOutSLOPE_ <- NULL; snOutTAC_ <- NULL;
+      if (!sbCalcSlope_) {   # <- Run Basic Mode (i.e. DO NOT CALCULATE SLOPE) ...
+        snOutTAC_ <- rcf_hcr_v01.calc.tac(
+          snCurrTAC = snCurrTAC_, snSlope = snSlopeCPUE_
+        );
+        rasSeafoPostNOTE(
+          siCallCELN = rasSeafoGetCELN(
+            ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+            sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 4L
+          ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+          ssBody = rasBasePASTE0(
+            "RESULTS: Input  ", snCurrYear_, "  TAC: ", snCurrTAC_, enCatchUnits_
+          ), ...
+        );
+        rasSeafoPostNOTE(
+          siCallCELN = rasSeafoGetCELN(
+            ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+            sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 5L
+          ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+          ssBody = rasBasePASTE0(
+            "RESULTS: Input CPUE Slope: ", rasBaseIfELSE(snSlopeCPUE_ >= 0 , "+", ""), snSlopeCPUE_
+          ), ...
+        );
+        rasSeafoPostNOTE(
+          siCallCELN = rasSeafoGetCELN(
+            ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+            sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 6L
+          ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+          ssBody = rasBasePASTE0(
+            "RESULTS: TAC Change Limit: ", snLimFlucPercTAC_, "% (", rasBaseROUND(
+              (snLimFlucPercTAC_ / 100) * snCurrTAC_, 0
+            ), "t)"
+          ), ...
+        );
+        rasSeafoPostNOTE(
+          siCallCELN = rasSeafoGetCELN(
+            ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+            sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 4L
+          ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+          ssBody = rasBasePASTE0(
+            "RESULTS: Output ", snCurrYear_ + 1, "  TAC: ",
+            rasBaseROUND(snOutTAC_, 3), enCatchUnits_
+          ), ...
+        );
+        # rasSeafoPostNOTE(
+        #   siCallCELN = rasSeafoGetCELN(
+        #     ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+        #     sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 5L
+        #   ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+        #   ssBody = rasBasePASTE0("RESULTS: Input CPUE Slope: ", snSlopeCPUE_), ...
+        # );
+      } else {
+
+      }
+
+    }
+
+
+
+    ### Run Function Self-ID (EXIT) Notification here !!!
+    RCT_RUNTIME_FUNC_STOP_ <- base::Sys.time();                  # <- Capture <active> DateTime !!!
+    SEAFO::info.post.func.self.id(
+      ssFuncSelfID = RCT_TAG_FUNC_ID_LONG_,  siFuncMode01L = 0L,
+      siStartCELN = RCT_INT_CELN_START_, siStopCELN = RCT_INT_CELN_STOP_,
+      sbRunSelfID = coDotsArgs_[[SEAFO::RENV_FSID$F_ARGS_BOOL_RUN_SELF_ID]],
+      csTimeStart = RCT_RUNTIME_FUNC_START_, csTimeStop = RCT_RUNTIME_FUNC_STOP_
+    );
+
+
+
+
+    ####   5.2 - Return Result to Function Call   ####
+    if (sbExitOnError_) {
+       rasBaseRETURN(rasBaseINVISIBLE(NULL));   # <- Exit function run-time gracefully !!!
+    } else {
+       rasBaseRETURN(rasBaseINVISIBLE(lsFuncRES_));   # <- Exit function run-time with results !!!
     }
 
 
@@ -369,7 +476,7 @@
     # ####   STEP 04 - Internalize ALL Function Arguments   ####
     # ##  NOTES: hand-over all func-args to func-local <internal> variables ...
     # coDataRAW_      <- dfRawCPUEs;
-    # sbAdvancedMode_ <- sbBasicMode;
+    # sbAdvancedMode_ <- sbCalcSlope;
     # ssVarCatch_     <- ssVarCatch;
     # ssVarEffort_    <- ssVarEffort;
     # ssVarYear_      <- ssVarYear;
@@ -406,7 +513,7 @@
     # ssArgERROR_ <- NULL;
     #
     # if (!rcf_is.scalar.logical(sbAdvancedMode_)) {
-    #   ssArgERROR_ <- "`sbBasicMode` must be a single <non-NA> logical value";
+    #   ssArgERROR_ <- "`sbCalcSlope` must be a single <non-NA> logical value";
     # }
     # if (rasBaseIsNULL(ssArgERROR_) && !rcf_is.scalar.logical(sbPrintPlots_)) {
     #   ssArgERROR_ <- "`sbPrintPlots` must be a single <non-NA> logical value";
@@ -476,7 +583,7 @@
     #       rasBaseNROW(coDataRAW_) == 0L) {
     #     rasBaseWARNING(
     #       rasBasePASTE0(
-    #         " [", RCT_TAG_FUNC_ID_SHORT_, "] `sbBasicMode = TRUE` requires a non-empty ",
+    #         " [", RCT_TAG_FUNC_ID_SHORT_, "] `sbCalcSlope = TRUE` requires a non-empty ",
     #         "`dfRawCPUEs` data frame -> returning NULL !!!"
     #       ),
     #       call. = FALSE
