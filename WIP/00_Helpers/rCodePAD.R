@@ -429,13 +429,17 @@ coBaseMapLM_CPUE_ <- SEAFO::maps_dynamic.add.layer.points.cpue(
 #
 
 
-SEAFO::data_hcrs_calc.tac.via.v01.hcr(
-  # sbRunSelfID = T
- # snCurrTAC = 162
+coResHRCv01_ <- SEAFO::data_hcrs_calc.tac.via.v01.hcr(
+  snCurrTAC = 162, snSlopeCPUE = 0.1326758, sbCalcSlope = F
 )
-
-
-
+coResHRCv01_$HCR_FORM
+coResHRCv01_$HCR_FUNC
+coResHRCv01_$TAC_2026
+coResHRCv01_$TAC_UNITS
+coResHRCv01_$TAC_CAP_PERC
+coResHRCv01_$TAC_CAP_APPLIED
+coResHRCv01_$TAC_2027_CAPPED
+coResHRCv01_$TAC_2027_UNCAPPED
 
 
 

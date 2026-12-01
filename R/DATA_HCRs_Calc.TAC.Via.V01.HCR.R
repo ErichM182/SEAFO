@@ -265,6 +265,8 @@
     rasBaseSUM              <- base::sum;
     rasBaseMIN              <- base::min;
     rasBaseANY              <- base::any;
+    rasBaseABS              <- base::abs;
+    rasBaseASSIGN           <- base::assign;
     rasBaseNUMERIC          <- base::numeric;
     rasBaseUNIQUE           <- base::unique;
     rasBaseNZCHAR           <- base::nzchar;
@@ -312,8 +314,8 @@
     ####   STEP 04 - Compile <internal> Helper Functions   ####
     rcf_hcr_v01.calc.tac <- function(snCurrTAC=NULL, snSlope=NULL) {
       ###   Formula: TACy+1 = TACy * (1 + lambda * slope)   ###
-      ###                  (`slope >= 0 ... lambda == 1`)   ###
-      ###                  (`slope < 0  ... lambda == 2`)   ###
+      ###                      (slope >= 0 : lambda == 1)   ###
+      ###                      (slope < 0  : lambda == 2)   ###
       rasBaseRETURN(
         snCurrTAC * (1 + rasBaseIfELSE(snSlope >= 0, 1, 2) * snSlope)
       )
@@ -370,9 +372,21 @@
 
       #### snOutSLOPE_ <- NULL; snOutTAC_ <- NULL;
       if (!sbCalcSlope_) {   # <- Run Basic Mode (i.e. DO NOT CALCULATE SLOPE) ...
-        snOutTAC_ <- rcf_hcr_v01.calc.tac(
+
+        ### Calculate the new (y+1) TAC for subsequent year ...
+        snOutTAC_RAW_ <- rcf_hcr_v01.calc.tac(
           snCurrTAC = snCurrTAC_, snSlope = snSlopeCPUE_
         );
+
+        ### Calculate the TAC Fluctuation (variability) Limit or Cap (value) ...
+        snCapTAC_ <- rasBaseROUND(
+          (snLimFlucPercTAC_ / 100) * snCurrTAC_, 0
+        );
+
+        ### Calculate difference (delta) between old and new TACs ...
+        snDeltaTAC_ <- rasBaseABS(snCurrTAC_ - snOutTAC_RAW_);
+
+        ### Post the results ...
         rasSeafoPostNOTE(
           siCallCELN = rasSeafoGetCELN(
             ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
@@ -388,7 +402,8 @@
             sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 5L
           ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
           ssBody = rasBasePASTE0(
-            "RESULTS: Input CPUE Slope: ", rasBaseIfELSE(snSlopeCPUE_ >= 0 , "+", ""), snSlopeCPUE_
+            "RESULTS: Input CPUE Slope: ", rasBaseIfELSE(snSlopeCPUE_ >= 0 , "+", ""),
+            snSlopeCPUE_, " ", rasBaseIfELSE(snSlopeCPUE_ >= 0 , "(incr.)", "(decr.)")
           ), ...
         );
         rasSeafoPostNOTE(
@@ -397,28 +412,68 @@
             sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 6L
           ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
           ssBody = rasBasePASTE0(
-            "RESULTS: TAC Change Limit: ", snLimFlucPercTAC_, "% (", rasBaseROUND(
-              (snLimFlucPercTAC_ / 100) * snCurrTAC_, 0
-            ), "t)"
+            "RESULTS: TAC Change Limit: ", snLimFlucPercTAC_, "% (", snCapTAC_, "t)"
           ), ...
         );
         rasSeafoPostNOTE(
           siCallCELN = rasSeafoGetCELN(
             ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
-            sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 4L
+            sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 7L
           ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
           ssBody = rasBasePASTE0(
             "RESULTS: Output ", snCurrYear_ + 1, "  TAC: ",
-            rasBaseROUND(snOutTAC_, 3), enCatchUnits_
+            rasBaseROUND(snOutTAC_RAW_, 3), enCatchUnits_, " (sans cap)"
           ), ...
         );
-        # rasSeafoPostNOTE(
-        #   siCallCELN = rasSeafoGetCELN(
-        #     ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
-        #     sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 5L
-        #   ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
-        #   ssBody = rasBasePASTE0("RESULTS: Input CPUE Slope: ", snSlopeCPUE_), ...
-        # );
+        if (snDeltaTAC_ > snCapTAC_) {
+
+          ### Calculate NEW vs. OLD TAC Delta Percentage ...
+          snDeltaPERC_ <- rasBaseROUND((snDeltaTAC_ / snCurrTAC_) * 100, 2);
+
+          ### Calculate NEW TAC under the Fluctuation Cap or Limit ...
+          snOutTAC_CAPD_ <- rasBaseROUND(
+            snCurrTAC_ * rasBaseIfELSE(
+              snSlopeCPUE_ >= 0,
+              1 + (snLimFlucPercTAC_ / 100),
+              1 - (snLimFlucPercTAC_ / 100)
+            ), 3
+          );
+
+          rasSeafoPostNOTE(
+            siCallCELN = rasSeafoGetCELN(
+              ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+              sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 8L
+            ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+            ssBody = rasBasePASTE0(
+              "INFO: ", snCurrYear_ + 1," TAC is ", snDeltaPERC_, "%", " ",
+              rasBaseIfELSE(snSlopeCPUE_ >= 0, "more than", "less than"), " ", snCurrYear_,
+              " TAC !!!"
+            )
+          );
+          rasSeafoPostNOTE(
+            siCallCELN = rasSeafoGetCELN(
+              ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+              sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 9L
+            ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+            ssBody = rasBasePASTE0(
+              "RESULTS: Output ", snCurrYear_ + 1, "  TAC: ",
+              snOutTAC_CAPD_, enCatchUnits_, " (with cap)"
+            ), ...
+          );
+        }
+
+        ### Compile the output List R Object ...
+        lsFuncRES_ <- rasBaseLIST(
+          "TAC_CAP_APPLIED" = TRUE,
+          "TAC_UNITS" = enCatchUnits_,
+          "CPUE_SLOPE" = snSlopeCPUE_,
+          "TAC_CAP_PERC" = rasBasePASTE0(snLimFlucPercTAC_, "%"),
+          "HCR_FORM" = "TACy+1 = TACy * (1 + lambda<2|1> * slope)",
+          "HCR_FUNC" = rcf_hcr_v01.calc.tac
+        );
+        lsFuncRES_[[rasBasePASTE0("TAC_", snCurrYear_)]] <- snCurrTAC_;
+        lsFuncRES_[[rasBasePASTE0("TAC_", snCurrYear_ + 1, "_CAPPED")]] <- snOutTAC_CAPD_;
+        lsFuncRES_[[rasBasePASTE0("TAC_", snCurrYear_ + 1, "_UNCAPPED")]] <- snOutTAC_RAW_;
       } else {
 
       }
