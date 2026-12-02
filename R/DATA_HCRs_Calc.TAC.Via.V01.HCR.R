@@ -254,40 +254,41 @@
     ###           external functions used in this R function; while at the same time shielding these
     ###           calls from R's infamous search-path (name) masking behaviour.
     rasBaseC                <- base::c;
-    rasBaseLIST             <- base::list;
-    rasBaseNAMES            <- base::names;
-    rasBaseSTOP             <- base::stop;
-    rasBaseNROW             <- base::nrow;
-    rasBaseORDER            <- base::order;
-    rasBaseROUND            <- base::round;
-    rasBaseRANGE            <- base::range;
+    rasBaseABS              <- base::abs;
+    rasBaseANY              <- base::any;
     rasBaseREP              <- base::rep;
     rasBaseSUM              <- base::sum;
     rasBaseMIN              <- base::min;
-    rasBaseANY              <- base::any;
-    rasBaseABS              <- base::abs;
+    rasBaseLIST             <- base::list;
+    rasBaseSTOP             <- base::stop;
+    rasBaseNROW             <- base::nrow;
+    rasBaseNAMES            <- base::names;
+    rasBaseIsNA             <- base::is.na;
+    rasBaseORDER            <- base::order;
+    rasBaseROUND            <- base::round;
+    rasBaseRANGE            <- base::range;
+    rasBasePRINT            <- base::print;
     rasBaseASSIGN           <- base::assign;
-    rasBaseNUMERIC          <- base::numeric;
     rasBaseUNIQUE           <- base::unique;
     rasBaseNZCHAR           <- base::nzchar;
     rasBaseFORMAT           <- base::format;
-    rasBasePRINT            <- base::print;
     rasBaseRETURN           <- base::return;
     rasBaseIfELSE           <- base::ifelse;
     rasBasePASTE0           <- base::paste0;
+    rasBaseLENGTH           <- base::length;
+    rasBaseNUMERIC          <- base::numeric;
     rasBaseWARNING          <- base::warning;
     rasBaseSUMMARY          <- base::summary;
-    rasBaseLENGTH           <- base::length;
-    rasBaseIsNA             <- base::is.na;
     rasBaseIsNULL           <- base::is.null;
-    rasBaseIsFINITE         <- base::is.finite;
     rasBaseSEQLEN           <- base::seq_len;
+    rasBaseSysTIME          <- base::Sys.time;
+    rasBaseIsFINITE         <- base::is.finite;
     rasBaseINVISIBLE        <- base::invisible;
-    rasBaseDATA.FRAME       <- base::data.frame;
+    rasBaseDataFRAME        <- base::data.frame;
     rasBaseAsNUMERIC        <- base::as.numeric;
-    rasBaseAsCHARACTER      <- base::as.character;
     rasBaseIsLOGICAL        <- base::is.logical;
     rasBaseIsNUMERIC        <- base::is.numeric;
+    rasBaseAsCHARACTER      <- base::as.character;
     rasBaseIsCHARACTER      <- base::is.character;
     rasBaseIsDATAFRAME      <- base::is.data.frame;
     rasBaseSuppressWARNINGS <- base::suppressWarnings;
@@ -386,6 +387,15 @@
         ### Calculate difference (delta) between old and new TACs ...
         snDeltaTAC_ <- rasBaseABS(snCurrTAC_ - snOutTAC_RAW_);
 
+        ### Determine if TAC Change exceeds TAC Fluctuation Cap ...
+        sbExceedsCapTAC_ <- rasBaseIfELSE(snDeltaTAC_ > snCapTAC_, TRUE, FALSE);
+
+        ### Calculate NEW vs. OLD TAC Delta Percentage ...
+        snDeltaPERC_v01_ <- (snDeltaTAC_ / snCurrTAC_) * 100;
+        snDeltaPERC_v02_ <- rasBaseROUND(
+          snDeltaPERC_v01_, rasBaseIfELSE(snDeltaPERC_v01_ > 99, 0, 2)
+        );
+
         ### Post the results ...
         rasSeafoPostNOTE(
           siCallCELN = rasSeafoGetCELN(
@@ -425,10 +435,21 @@
             rasBaseROUND(snOutTAC_RAW_, 3), enCatchUnits_, " (sans cap)"
           ), ...
         );
-        if (snDeltaTAC_ > snCapTAC_) {
 
-          ### Calculate NEW vs. OLD TAC Delta Percentage ...
-          snDeltaPERC_ <- rasBaseROUND((snDeltaTAC_ / snCurrTAC_) * 100, 2);
+        rasSeafoPostNOTE(
+          siCallCELN = rasSeafoGetCELN(
+            ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+            sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 8L
+          ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+          ssBody = rasBasePASTE0(
+            "INFO: ", snCurrYear_ + 1," TAC is ", snDeltaPERC_v02_, "%", " ",
+            rasBaseIfELSE(snSlopeCPUE_ >= 0, "more than", "less than"), " ", snCurrYear_,
+            " TAC."
+          )
+        );
+
+        ### Apply TAC Fluctuation Cap (limitation) if exceeding TAC-Fluc-Limit ...
+        if (sbExceedsCapTAC_) {
 
           ### Calculate NEW TAC under the Fluctuation Cap or Limit ...
           snOutTAC_CAPD_ <- rasBaseROUND(
@@ -442,17 +463,6 @@
           rasSeafoPostNOTE(
             siCallCELN = rasSeafoGetCELN(
               ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
-              sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 8L
-            ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
-            ssBody = rasBasePASTE0(
-              "INFO: ", snCurrYear_ + 1," TAC is ", snDeltaPERC_, "%", " ",
-              rasBaseIfELSE(snSlopeCPUE_ >= 0, "more than", "less than"), " ", snCurrYear_,
-              " TAC !!!"
-            )
-          );
-          rasSeafoPostNOTE(
-            siCallCELN = rasSeafoGetCELN(
-              ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
               sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 9L
             ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
             ssBody = rasBasePASTE0(
@@ -460,20 +470,24 @@
               snOutTAC_CAPD_, enCatchUnits_, " (with cap)"
             ), ...
           );
+
         }
 
         ### Compile the output List R Object ...
         lsFuncRES_ <- rasBaseLIST(
-          "TAC_CAP_APPLIED" = TRUE,
           "TAC_UNITS" = enCatchUnits_,
           "CPUE_SLOPE" = snSlopeCPUE_,
+          "HCR_FUNC" = rcf_hcr_v01.calc.tac,
+          "TAC_CAP_APPLIED" = sbExceedsCapTAC_,
           "TAC_CAP_PERC" = rasBasePASTE0(snLimFlucPercTAC_, "%"),
-          "HCR_FORM" = "TACy+1 = TACy * (1 + lambda<2|1> * slope)",
-          "HCR_FUNC" = rcf_hcr_v01.calc.tac
+          "HCR_FORM" = "TACy+1 = TACy * (1 + lambda<2|1> * slope)"
         );
         lsFuncRES_[[rasBasePASTE0("TAC_", snCurrYear_)]] <- snCurrTAC_;
-        lsFuncRES_[[rasBasePASTE0("TAC_", snCurrYear_ + 1, "_CAPPED")]] <- snOutTAC_CAPD_;
         lsFuncRES_[[rasBasePASTE0("TAC_", snCurrYear_ + 1, "_UNCAPPED")]] <- snOutTAC_RAW_;
+        lsFuncRES_[[rasBasePASTE0("TAC_", snCurrYear_ + 1, "_CAPPED")]] <- rasBaseIfELSE(
+          sbExceedsCapTAC_, snOutTAC_CAPD_, snOutTAC_RAW_
+        );
+
       } else {
 
       }
@@ -699,7 +713,7 @@
     #     rasBaseREP(NA_real_, siNYearUNIQ_)
     #   );
     #
-    #   dfCPUE_ <- rasBaseDATA.FRAME(
+    #   dfCPUE_ <- rasBaseDataFRAME(
     #     "Year"   = vnsYearNUM_,
     #     "Catch"  = vnsCatchSUM_,
     #     "Effort" = vnsEffortSUM_,
@@ -813,7 +827,7 @@
     #   ####   8.2 - Prime the <terminal five> trend-line end-points (for BOTH plots) !!!
     #   vnsTermXRANGE_  <- rasBaseRANGE(dfTERM_[["Year"]]);
     #   vnsTermYFITTED_ <- rasBaseAsNUMERIC(coFitCOEF_[[1L]]) + (snSlope_ * vnsTermXRANGE_);
-    #   dfTermLINE_     <- rasBaseDATA.FRAME(
+    #   dfTermLINE_     <- rasBaseDataFRAME(
     #     "Year" = vnsTermXRANGE_,
     #     "Fit"  = rasBaseAsNUMERIC(vnsTermYFITTED_),
     #     stringsAsFactors = FALSE

@@ -282,7 +282,7 @@ dfSEAFO_VMS_Raw_ <- utils::read.csv(
   file = base::file.path(
     ".", "WIP", "00_Helpers", "data", "dfSEAFO_GPS_VMS_SC_Work.csv"
   )
-); base::names(dfSEAFO_VMS_Raw_); utils::head(dfSEAFO_VMS_Raw_, 7)
+); base::names(dfSEAFO_VMS_Raw_); utils::head(dfSEAFO_VMS_Raw_, 7);
 
 coBaseMapLM_VMS_ <- SEAFO::maps_dynamic.add.layer.points.data.vms(
   ssVarShipIDs = "NAME", ssLabelVarShipIDs = "Vessel ID",
@@ -430,16 +430,16 @@ coBaseMapLM_CPUE_ <- SEAFO::maps_dynamic.add.layer.points.cpue(
 
 
 coResHRCv01_ <- SEAFO::data_hcrs_calc.tac.via.v01.hcr(
-  snCurrTAC = 162, snSlopeCPUE = 0.1326758, sbCalcSlope = F
+  snCurrTAC = 162, snSlopeCPUE = 0.0026758, sbCalcSlope = F
 )
-coResHRCv01_$HCR_FORM
+base::cat(coResHRCv01_$HCR_FORM)
 coResHRCv01_$HCR_FUNC
 coResHRCv01_$TAC_2026
 coResHRCv01_$TAC_UNITS
-coResHRCv01_$TAC_CAP_PERC
 coResHRCv01_$TAC_CAP_APPLIED
 coResHRCv01_$TAC_2027_CAPPED
 coResHRCv01_$TAC_2027_UNCAPPED
+base::cat(coResHRCv01_$TAC_CAP_PERC)
 
 
 

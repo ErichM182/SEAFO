@@ -7,10 +7,10 @@
 -> LAST CODE PUSH (Code-Check and/or Code-Commit) INFORMATION (NB Stats) ...
 > R-Library (Project ID): `SEAFO` 
 > Code Push TYPE  ==>  DEVELOPMENT (act-dev) Release
-> Code Push TIME  ==>  01 Dec 2026 @ 23:06:11.788 CAT
+> Code Push TIME  ==>  02 Dec 2026 @ 13:06:01.662 CAT
 > Code Push PRODUCTION VERSION #  ==>  0.0.7     (prod-release)
-> Code Push ACTIVE-DEV VERSION #  ==>  0.0.7.69  (devs-release)
-> Code Base FINGERPRINT  ==>  3643e24e9325fd85d6784e7e6e847ade   (md5: pkg assets + docs assets)
+> Code Push ACTIVE-DEV VERSION #  ==>  0.0.7.78  (devs-release)
+> Code Base FINGERPRINT  ==>  c72500fb84e5a54bc9f8996c21a75c1f   (md5: pkg assets + docs assets)
 
 
 
@@ -27,7 +27,7 @@
 
 
 -> LAST CHANGES: The last updated files from the `SEAFO` R-Library Project [ n: 7 ] ...
-> 2026.12.01 @ 23:05:57  ==>  SEAFO::DATA_HCRs_Calc.TAC.Via.V01.HCR.R
+> 2026.12.02 @ 13:05:33  ==>  SEAFO::DATA_HCRs_Calc.TAC.Via.V01.HCR.R
 > 2026.12.01 @ 18:06:17  ==>  SEAFO::RENV_UNITS.R
 > 2026.11.29 @ 18:02:53  ==>  SEAFO::CODE.Tiny.Helpers.EXPORTED.R
 > 2026.11.26 @ 11:26:06  ==>  SEAFO::MAPS_DYNAMIC.Add.Layer.Points.Data.CPUE.R
