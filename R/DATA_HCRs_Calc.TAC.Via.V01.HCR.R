@@ -196,8 +196,8 @@
   dfRawCPUEs=NULL, sbCalcSlope=FALSE, snCurrTAC=NULL, snSlopeCPUE=NULL, sbPrintPlots=TRUE,
   ssVarCatch="Catch_t", ssVarEffort="Effort_pots", ssVarYear="Years", ssColorPoints="black",
   ssColorLine="black", ssLabelAxisY="CPUE (kg/pot)", ssLabelAxisX="Years", snLimFlucPercTAC=5,
-  enCatchUnits=SEAFO::RENV_UNITS$TONNE, vsPlotTitles=c("Title - Plot01", "Title - Plot02"),
-  snCurrYear=2026, ...
+  enUnitsCatch=SEAFO::RENV_UNITS$KILOGRAM, enUnitsEffort=SEAFO::RENV_UNITS$FG_TYPE_POT,
+  vsPlotTitles=c("Title - Plot01", "Title - Plot02"), snCurrYear=2026, ...
 ) {
 
   base::suppressWarnings({
@@ -208,7 +208,7 @@
     RCT_TAG_FUNC_LIBR_ID_   <- "SEAFO";                           # <- R Library Identifier !!!
     RCT_TAG_FUNC_ID_SHORT_  <- "TAC.v01.HCR";                     # <- Function ID - SHORT !!!
     RCT_TAG_FUNC_ID_121_    <- "data_hcrs_calc.tac.via.v01.hcr";  # <- Function ID - 1:1 (121) !!!
-    RCT_TAG_FUNC_ID_LONG_   <- "SEAFO::DATA_HCRS_Calc.TAC.Via.v01.HCR";   # <- Func-ID - LONG !!!
+    RCT_TAG_FUNC_ID_LONG_   <- "SEAFO::DATA_HCRs_Calc.TAC.Via.v01.HCR";   # <- Func-ID - LONG !!!
 
     RCT_INT_CELN_START_ <- 195L;   # <- The Code Editor Line Number (CELN) at which the function
                                    #    OPENING <normal> brace/bracket "(" is located !!!
@@ -231,7 +231,8 @@
     sbPrintPlots_     <- sbPrintPlots;
     ssLabelAxisX_     <- ssLabelAxisX;
     ssLabelAxisY_     <- ssLabelAxisY;
-    enCatchUnits_     <- enCatchUnits;
+    enUnitsCatch_     <- enUnitsCatch;
+    enUnitsEffort_    <- enUnitsEffort;
     ssColorPoints_    <- ssColorPoints;
     snLimFlucPercTAC_ <- snLimFlucPercTAC;
 
@@ -276,10 +277,11 @@
     rasBaseIfELSE           <- base::ifelse;
     rasBasePASTE0           <- base::paste0;
     rasBaseLENGTH           <- base::length;
+    rasBaseIsNULL           <- base::is.null;
     rasBaseNUMERIC          <- base::numeric;
     rasBaseWARNING          <- base::warning;
     rasBaseSUMMARY          <- base::summary;
-    rasBaseIsNULL           <- base::is.null;
+    rasBaseToLOWER          <- base::tolower;
     rasBaseSEQLEN           <- base::seq_len;
     rasBaseSysTIME          <- base::Sys.time;
     rasBaseIsFINITE         <- base::is.finite;
@@ -291,7 +293,6 @@
     rasBaseAsCHARACTER      <- base::as.character;
     rasBaseIsCHARACTER      <- base::is.character;
     rasBaseIsDATAFRAME      <- base::is.data.frame;
-    rasBaseSuppressWARNINGS <- base::suppressWarnings;
 
     rasGgplot2AES           <- ggplot2::aes;
     rasGgplot2LABS          <- ggplot2::labs;
@@ -304,6 +305,8 @@
 
     rasStatsLM   <- stats::lm;
     rasStatsCOEF <- stats::coef;
+
+    rasBaseIsTIBBLE  <- tibble::is_tibble;
 
     rasSeafoCOLORS   <- SEAFO::RENV_COLOURS;
     rasSeafoPostNOTE <- SEAFO::info.post.note;
@@ -335,7 +338,7 @@
           sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 1L
         ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
         csColorBody = rasSeafoCOLORS$RedFORE, csColorHead = rasSeafoCOLORS$RedFORE,
-        ssBody = "Function Argument [ snCurrTAC ] is NULL !!!", ...
+        ssBody = "FUNCTION ARGUMENT [ snCurrTAC ] is NULL !!!", ...
       );
     }
 
@@ -347,7 +350,7 @@
           sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 2L
         ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
         csColorBody = rasSeafoCOLORS$RedFORE, csColorHead = rasSeafoCOLORS$RedFORE,
-        ssBody = "Function Argument [ snSlopeCPUE ] is NULL !!!", ...
+        ssBody = "FUNCTION ARGUMENT [ snSlopeCPUE ] is NULL !!!", ...
       );
     }
 
@@ -359,7 +362,7 @@
           sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 3L
         ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
         csColorBody = rasSeafoCOLORS$RedFORE, csColorHead = rasSeafoCOLORS$RedFORE,
-        ssBody = "Function Argument [ dfRawCPUEs ] is NULL !!!", ...
+        ssBody = "FUNCTION ARGUMENT [ dfRawCPUEs ] is NULL !!!", ...
       );
     }
 
@@ -371,7 +374,7 @@
       ### Prime the required output R objects ...
       lsFuncRES_ <- NULL;
 
-      #### snOutSLOPE_ <- NULL; snOutTAC_ <- NULL;
+      #### Execute the TWO MODES (Basic and Advance) of HCR accordingly ...
       if (!sbCalcSlope_) {   # <- Run Basic Mode (i.e. DO NOT CALCULATE SLOPE) ...
 
         ### Calculate the new (y+1) TAC for subsequent year ...
@@ -403,7 +406,7 @@
             sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 4L
           ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
           ssBody = rasBasePASTE0(
-            "RESULTS: Input  ", snCurrYear_, "  TAC: ", snCurrTAC_, enCatchUnits_
+            "RESULTS: Input  ", snCurrYear_, "  TAC: ", snCurrTAC_, enUnitsCatch_
           ), ...
         );
         rasSeafoPostNOTE(
@@ -432,7 +435,7 @@
           ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
           ssBody = rasBasePASTE0(
             "RESULTS: Output ", snCurrYear_ + 1, "  TAC: ",
-            rasBaseROUND(snOutTAC_RAW_, 3), enCatchUnits_, " (sans cap)"
+            rasBaseROUND(snOutTAC_RAW_, 3), enUnitsCatch_, " (sans cap)"
           ), ...
         );
 
@@ -467,7 +470,7 @@
             ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
             ssBody = rasBasePASTE0(
               "RESULTS: Output ", snCurrYear_ + 1, "  TAC: ",
-              snOutTAC_CAPD_, enCatchUnits_, " (with cap)"
+              snOutTAC_CAPD_, enUnitsCatch_, " (with cap)"
             ), ...
           );
 
@@ -475,7 +478,7 @@
 
         ### Compile the output List R Object ...
         lsFuncRES_ <- rasBaseLIST(
-          "TAC_UNITS" = enCatchUnits_,
+          "TAC_UNITS" = enUnitsCatch_,
           "CPUE_SLOPE" = snSlopeCPUE_,
           "HCR_FUNC" = rcf_hcr_v01.calc.tac,
           "TAC_CAP_APPLIED" = sbExceedsCapTAC_,
@@ -489,6 +492,90 @@
         );
 
       } else {
+
+        ### Check that Input CPUE Data Set is indeed a Data.Frame or Tibble R Object ...
+        if (!rasBaseIsDATAFRAME(dfRawCPUEs_) || !rasBaseIsTIBBLE(dfRawCPUEs_)) {
+          sbExitOnError_ <- TRUE;
+          rasSeafoPostNOTE(
+            siCallCELN = rasSeafoGetCELN(
+              ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+              sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 10L
+            ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+            csColorBody = rasSeafoCOLORS$RedFORE, csColorHead = rasSeafoCOLORS$RedFORE,
+            ssBody = "INPUT OBJECT [ dfRawCPUEs ] is NOT a DATA FRAME or TIBBLE !!!", ...
+          );
+        }
+
+
+        ### Check that Specified Variables actually exists within the Input Data Object ...
+        if (!(ssVarCatch_ %in% rasBaseNAMES(dfRawCPUEs_))) {
+          sbExitOnError_ <- TRUE;
+          rasSeafoPostNOTE(
+            siCallCELN = rasSeafoGetCELN(
+              ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+              sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 11L
+            ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+            csColorBody = rasSeafoCOLORS$RedFORE, csColorHead = rasSeafoCOLORS$RedFORE,
+            ssBody = "FUNCTION ARGUMENT [ ssVarCatch ] NOT FOUND in data set !!!", ...
+          );
+        }
+
+        if (!(ssVarEffort_ %in% rasBaseNAMES(dfRawCPUEs_))) {
+          sbExitOnError_ <- TRUE;
+          rasSeafoPostNOTE(
+            siCallCELN = rasSeafoGetCELN(
+              ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+              sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 12L
+            ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+            csColorBody = rasSeafoCOLORS$RedFORE, csColorHead = rasSeafoCOLORS$RedFORE,
+            ssBody = "FUNCTION ARGUMENT [ ssVarEffort ] NOT FOUND in data set !!!", ...
+          );
+        }
+
+        if (!(ssVarYear_ %in% rasBaseNAMES(dfRawCPUEs_))) {
+          sbExitOnError_ <- TRUE;
+          rasSeafoPostNOTE(
+            siCallCELN = rasSeafoGetCELN(
+              ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+              sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 13L
+            ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+            csColorBody = rasSeafoCOLORS$RedFORE, csColorHead = rasSeafoCOLORS$RedFORE,
+            ssBody = "FUNCTION ARGUMENT [ ssVarYear ] NOT FOUND in data set !!!", ...
+          );
+        }
+
+        if (!sbExitOnError_) {   # <- Execute code logic if no errors were recorded thus far !!!
+
+          ### Extract only relevant Variables (columns) from Input Data Set ...
+          dfRawCPUEs_ <- dfRawCPUEs_[
+            , rasBaseC(ssVarYear_, ssVarCatch_, ssVarEffort_)
+          ];
+
+
+          ### Calculate the CPUE accordingly ...
+          dfRawCPUEs_[[
+            rasBasePASTE0("CPUE_", enUnitsCatch_, ".", enUnitsEffort_)
+          ]] <- dfRawCPUEs_[[ssVarCatch_]] / dfRawCPUE_[[ssVarEffort_]];
+
+
+
+          ### Compile the output List R Object ...
+          lsFuncRES_ <- rasBaseLIST(
+            "DATA_FRAME" = dfRawCPUEs_
+            ### "TAC_UNITS" = enUnitsCatch_,
+            ### "CPUE_SLOPE" = snSlopeCPUE_,
+            ### "HCR_FUNC" = rcf_hcr_v01.calc.tac,
+            ### "TAC_CAP_APPLIED" = sbExceedsCapTAC_,
+            ### "TAC_CAP_PERC" = rasBasePASTE0(snLimFlucPercTAC_, "%"),
+            ### "HCR_FORM" = "TACy+1 = TACy * (1 + lambda<2|1> * slope)"
+          );
+          ### lsFuncRES_[[rasBasePASTE0("TAC_", snCurrYear_)]] <- snCurrTAC_;
+          ### lsFuncRES_[[rasBasePASTE0("TAC_", snCurrYear_ + 1, "_UNCAPPED")]] <- snOutTAC_RAW_;
+          ### lsFuncRES_[[rasBasePASTE0("TAC_", snCurrYear_ + 1, "_CAPPED")]] <- rasBaseIfELSE(
+          ###   sbExceedsCapTAC_, snOutTAC_CAPD_, snOutTAC_RAW_
+          ### );
+
+        }
 
       }
 

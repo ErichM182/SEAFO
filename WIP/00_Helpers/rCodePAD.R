@@ -428,9 +428,21 @@ coBaseMapLM_CPUE_ <- SEAFO::maps_dynamic.add.layer.points.cpue(
 #
 #
 
+dfRawCPUE_ <- readxl::read_xlsx(
+  path = base::file.path(
+    "C:/Users/Administrator/Documents", "00. SEAFO", "2026 - SC", "DataComm",
+    "2026_SEAFO_SC_GER_Assessment", "Commercial_Catch_Data", "CPUE_GER_2005-2026.xlsx"
+  ),
+  sheet = "GER_CPUE_GPS_Data_R_FORMAT"
+); base::names(dfRawCPUE_); utils::str(dfRawCPUE_)
+
+### ("Set_ID" %in% base::names(dfRawCPUE_))
+
 
 coResHRCv01_ <- SEAFO::data_hcrs_calc.tac.via.v01.hcr(
-  snCurrTAC = 162, snSlopeCPUE = 0.0026758, sbCalcSlope = F
+  snCurrTAC = 162 , snSlopeCPUE = -0.0026758,
+  sbCalcSlope = T, dfRawCPUEs = dfRawCPUE_,
+  ssVarYear = "Set_Year", ssVarCatch = "Set_Tot_Catch_Kg", ssVarEffort = "Set_Tot_Pots_Count"
 )
 base::cat(coResHRCv01_$HCR_FORM)
 coResHRCv01_$HCR_FUNC
@@ -441,7 +453,9 @@ coResHRCv01_$TAC_2027_CAPPED
 coResHRCv01_$TAC_2027_UNCAPPED
 base::cat(coResHRCv01_$TAC_CAP_PERC)
 
-
+dfCrabCPUE_ <- coResHRCv01_$DATA_FRAME
+base::names(dfCrabCPUE_)
+base::summary(dfCrabCPUE_)
 
 
 

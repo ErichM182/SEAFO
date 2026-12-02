@@ -18,7 +18,8 @@ data_hcrs_calc.tac.via.v01.hcr(
   ssLabelAxisY = "CPUE (kg/pot)",
   ssLabelAxisX = "Years",
   snLimFlucPercTAC = 5,
-  enCatchUnits = SEAFO::RENV_UNITS$TONNE,
+  enUnitsCatch = SEAFO::RENV_UNITS$KILOGRAM,
+  enUnitsEffort = SEAFO::RENV_UNITS$FG_TYPE_POT,
   vsPlotTitles = c("Title - Plot01", "Title - Plot02"),
   snCurrYear = 2026,
   ...

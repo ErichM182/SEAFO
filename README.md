@@ -28,7 +28,7 @@ South East Atlantic Fisheries Organisation (SEAFO)</sub>
 ## 📖 What is SEAFO?
 
 `SEAFO` is an R package comprised of user-friendly functions that assist with the routine data-analysis 
-work conducted by the Scientific Committee (SC) of the **South East Atlantic Fisheries Organisation**.
+work conducted by the Scientific Committee (SC) of the **South East Atlantic Fisheries Organisation (SEAFO)**.
 It ships three main tool sets in one library:
 
 | | Component | What it gives you |
