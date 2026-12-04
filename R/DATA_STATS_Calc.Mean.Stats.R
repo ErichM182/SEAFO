@@ -12,7 +12,7 @@
 #' `data_hcrs_calc.tac.via.v01.hcr()` Data Function. <br> <br>
 #'
 #' The response variable (`ssVarY`) is summarised either in total (i.e. at single grouping level)
-#' or within **one, two or three** categorical grouping variables (`vsGroupVars`). For every
+#' or within **one to five** categorical grouping variables (`vsGroupVars`). For every
 #' group the function compiles the sample size (`n`), the minimum, maximum and range, the sum and
 #' the mean, the mode (with its frequency and percentage), the median, the standard deviation, the
 #' standard error of the mean and the confidence interval around the mean. A final `DescFlag`
@@ -85,9 +85,9 @@
 #'
 #' ### Sorting
 #' When `sbSortData = TRUE` the records are ordered by the grouping variables **from left to
-#' right** - i.e. `vsGroupVars[1]` is the primary key, `vsGroupVars[2]` the secondary key and
-#' `vsGroupVars[3]` the tertiary key. Each variable is sorted **on the basis of its declared data
-#' type**, taken positionally from `viSortTypeGroupVars`: <br>
+#' right** - i.e. `vsGroupVars[1]` is the primary key, `vsGroupVars[2]` the secondary key,
+#' `vsGroupVars[3]` the tertiary key, and so on up to `vsGroupVars[5]`. Each variable is sorted
+#' **on the basis of its declared data type**, taken positionally from `viSortTypeGroupVars`: <br>
 #' - `"NUMERIC"` (1) - coerced with [base::as.numeric()], so numeric-looking text such as
 #'   `"10"` and `"2"` sorts as `2` then `10`; <br>
 #' - `"STRING"` (2) - plain alphabetical text; <br>
@@ -103,17 +103,17 @@
 #' so sorting always succeeds and never raises an `if (NA)` error.
 #'
 #' The returned `data.frame` always reports its groups **grouping-variable-1-major**:
-#' `vsGroupVars[1]` is the primary key, `vsGroupVars[2]` the secondary key and `vsGroupVars[3]`
-#' the tertiary key. With `sbSortData = TRUE` that hierarchy follows the declared data types
-#' above; with `sbSortData = FALSE` it falls back to *first appearance* order (i.e. the order in
-#' which each value is first encountered in `dfIN`), which mirrors the nest of loops in the legacy
-#' script. Either way the hierarchy is resolved in a **single** hierarchical sort, so an incomplete
-#' combination grid (i.e. a year that occurs with only *some* of the gear types) cannot interleave
-#' the levels of a lower-ranking variable.
+#' `vsGroupVars[1]` is the primary key, `vsGroupVars[2]` the secondary key, `vsGroupVars[3]` the
+#' tertiary key, and so on up to `vsGroupVars[5]`. With `sbSortData = TRUE` that hierarchy follows
+#' the declared data types above; with `sbSortData = FALSE` it falls back to *first appearance*
+#' order (i.e. the order in which each value is first encountered in `dfIN`), which mirrors the
+#' nest of loops in the legacy script. Either way the hierarchy is resolved in a **single**
+#' hierarchical sort, so an incomplete combination grid (i.e. a year that occurs with only *some*
+#' of the gear types) cannot interleave the levels of a lower-ranking variable.
 #'
 #' ### Row order
-#' The returned table is ordered *grouping-variable-1 major* (i.e. variable 1 first, then 2, then
-#' 3), each variable in the order in which its values are first encountered in the (optionally
+#' The returned table is ordered *grouping-variable-1 major* (i.e. variable 1 first, then 2, 3, 4
+#' and 5), each variable in the order in which its values are first encountered in the (optionally
 #' sorted) input data.
 #'
 #' ### Legacy corrections
@@ -139,9 +139,9 @@
 #'                    variable, used to build the `Sum_<x>` and `Mean_<x>` column names when
 #'                    `ssVarY` itself is too long (default: `NULL`, i.e. use `ssVarY`).
 #' @param vsGroupVars ([character]) a Text (i.e. [character] [vector]) value that specifies the
-#'                    names of one, two or three grouping (i.e. predictor) variables of `dfIN` that
+#'                    names of one to five grouping (i.e. predictor) variables of `dfIN` that
 #'                    categorise the response variable. List them in their order of importance
-#'                    (e.g. `c("Year", "Month", "Site")`) and **never use more than three**
+#'                    (e.g. `c("Year", "Month", "Site")`) and **never use more than five**
 #'                    (default: `NULL`).
 #' @param sbRemNA ([logical]) a Boolean value that specifies whether rows whose response variable
 #'                (`ssVarY`) value is `NA` (or blank `""` when that column is character) should be
@@ -162,8 +162,11 @@
 #'                            `c("NUMERIC", "STRING", "MONTH", "DATE", "TIME", "DATE_TIME")` list
 #'                            (i.e. `1` == `"NUMERIC"`, `3` == `"MONTH"`). Sorting always proceeds
 #'                            from left to right: the first variable is the primary key, the
-#'                            second the secondary key, the third the tertiary key (default:
-#'                            `c(1, 1, 1)`).
+#'                            second the secondary key, the third the tertiary key, and so on
+#'                            (default: `c(1, 1, 1, 1, 1)`).
+#' @param sbVerbose ([logical]) a Boolean value that specifies whether the per-grouping-level
+#'                  progress trace (i.e. `" -> Index: Grp 1 = '...'  |  Grp 2 = '...'"`) is
+#'                  printed to the R console while the statistics are compiled (default: `FALSE`).
 #' @param ... Fall-through (i.e. "DotsArgs") arguments passed on to the internal `SEAFO` helpers.
 #'            The most useful of these is `sbRunSelfID`, which switches the Function Self-ID
 #'            console tracing on or off.
@@ -178,11 +181,11 @@
 #' - `ModeValue`, `ModeFreq`, `ModePerc`, `Median`, `StdErr`, `StdDev`, `ConfInts`; <br>
 #' - `DescFlag` - a text flag listing every diagnostic raised for the group (`""` when clean).
 #'
-#' A one-variable request therefore returns 15 columns, a two-variable request 16 columns and a
-#' three-variable request 17 columns. Every grouping level is retained: a group whose sample size
-#' is too small for a confidence interval (e.g. `n == 1`), or whose mode had to fall back to the
-#' smallest value, is returned with the relevant statistics and a `DescFlag` diagnostic rather
-#' than being dropped. <br> <br>
+#' A one-variable request therefore returns 15 columns, and each additional grouping variable adds
+#' one more (i.e. 16, 17, 18 and 19 columns for two, three, four and five grouping variables).
+#' Every grouping level is retained: a group whose sample size is too small for a confidence
+#' interval (e.g. `n == 1`), or whose mode had to fall back to the smallest value, is returned
+#' with the relevant statistics and a `DescFlag` diagnostic rather than being dropped. <br> <br>
 #'
 #' When an input argument is invalid (e.g. `dfIN = NULL` or a `vsGroupVars` value that is not a
 #' column of `dfIN`) the function posts a red diagnostic to the R console (via
@@ -221,21 +224,34 @@
 #' coStats2
 #'
 #'
-#' ### THREE grouping variables (the maximum allowed) ...
+#' ### THREE grouping variables ...
 #' coStats3 <- SEAFO::data_stats_calc.mean.stats(
 #'   dfIN        = dfCPUE,
 #'   ssVarY      = "Total Catch Weight kg",
 #'   vsGroupVars = c("Year", "species_code", "gear_id_fk")
 #' )
 #' coStats3
+#'
+#'
+#' ### FIVE grouping variables (the maximum allowed), sorted left to right ...
+#' coStats5 <- SEAFO::data_stats_calc.mean.stats(
+#'   dfIN                = dfCPUE,
+#'   ssVarY              = "Total Catch Weight kg",
+#'   ssVarYShort         = "Catch",
+#'   vsGroupVars         = c("Year", "SEAFO Div", "species_code", "gear_id_fk",
+#'                           "cat_Is_discard"),
+#'   sbSortData          = TRUE,
+#'   viSortTypeGroupVars = c(1, 2, 2, 2, 2)
+#' )
+#' coStats5
 #' }
 #'
 #'
 #' @export
 #? ### ### ###
 "data_stats_calc.mean.stats" <- function(
-  dfIN=NULL, ssVarY=NULL, ssVarYShort=NULL, vsGroupVars=NULL, sbRemNA=TRUE,
-  sdConfInt=0.95, siDeciPlaces=3L, sbSortData=FALSE, viSortTypeGroupVars=c(1,1,1), ...
+  dfIN=NULL, ssVarY=NULL, ssVarYShort=NULL, vsGroupVars=NULL, sbRemNA=TRUE, sdConfInt=0.95,
+  siDeciPlaces=3L, sbSortData=FALSE, viSortTypeGroupVars=c(1, 1, 1, 1, 1), sbVerbose=FALSE, ...
 ) {
 
   base::suppressMessages({
@@ -248,9 +264,9 @@
     RCT_TAG_FUNC_ID_121_    <- "data_stats_calc.mean.stats";      # <- Function ID - 1:1 (121) !!!
     RCT_TAG_FUNC_ID_LONG_   <- "SEAFO::DATA_STATS_Calc.Mean.Stats";   # <- Func-ID - LONG !!!
 
-    RCT_INT_CELN_START_ <- 236L;   # <- The Code Editor Line Number (CELN) at which the function
+    RCT_INT_CELN_START_ <- 252L;   # <- The Code Editor Line Number (CELN) at which the function
                                    #    OPENING <normal> brace/bracket "(" is located !!!
-    RCT_INT_CELN_STOP_  <- 821L;   # <- The Code Editor Line Number (CELN) at which the function
+    RCT_INT_CELN_STOP_  <- 840L;   # <- The Code Editor Line Number (CELN) at which the function
                                    #    CLOSING <curly> brace/bracket "}" is located !!!
 
 
@@ -258,12 +274,13 @@
     ####   STEP 02 - Internalize all Function Arguments <Func-Args>   ####
     dfIN_                <- dfIN;
     ssVarY_              <- ssVarY;
-    ssVarYShort_         <- ssVarYShort;
-    vsGroupVars_         <- vsGroupVars;
     sbRemNA_             <- sbRemNA;
     sdConfInt_           <- sdConfInt;
-    siDeciPlaces_        <- siDeciPlaces;
+    sbVerbose_           <- sbVerbose;
     sbSortData_          <- sbSortData;
+    ssVarYShort_         <- ssVarYShort;
+    vsGroupVars_         <- vsGroupVars;
+    siDeciPlaces_        <- siDeciPlaces;
     viSortTypeGroupVars_ <- viSortTypeGroupVars;
 
     coDotsArgs_ <- base::list(...);   # <- Capture all the "DotsArgs" values here !!!
@@ -426,7 +443,7 @@
     rcf_calc.mode <- function(voVarY=NULL) {
       ###  Compile the mode (i.e. the most frequent value), its frequency, its percentage and a
       ###  <diagnostic> flag that records whether the mode had to fall back to the MINIMUM !!!
-      coTBL_   <- rasBaseTABLE(voVarY);
+      coTBL_ <- rasBaseTABLE(voVarY);
       if (rasBaseLENGTH(coTBL_) == 0L) {   # <- No usable (non-NA) value in this group !!!
         rasBaseRETURN(
           rasBaseLIST(
@@ -575,7 +592,7 @@
       );
     }
 
-    if (!sbExitOnError_ && rasBaseLENGTH(vsGroupVars_) > 3L) {   # <- Maximum of 3 groupings !!!
+    if (!sbExitOnError_ && rasBaseLENGTH(vsGroupVars_) > 5L) {   # <- Maximum of 5 groupings !!!
       sbExitOnError_ <- TRUE;
       rasSeafoPostNOTE(
         siCallCELN = rasSeafoGetCELN(
@@ -584,7 +601,7 @@
         ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
         csColorBody = rasSeafoCOLORS$RedFORE, csColorHead = rasSeafoCOLORS$RedFORE,
         ssBody = rasBasePASTE0(
-          "GROUPING VARIABLES [ vsGroupVars ] NUMBER MAY NOT EXCEED A MAX OF 3 (got ",
+          "GROUPING VARIABLES [ vsGroupVars ] NUMBER MAY NOT EXCEED A MAX OF 5 (got ",
           rasBaseLENGTH(vsGroupVars_), ") !!!"
         ), ...
       );
@@ -734,11 +751,13 @@
             "Grp ", siIdxVAR_, " = '", rasBaseAsCHARACTER(dfGROUPS_[siRow_, siIdxVAR_]), "'"
           );
         }
-        rasBasePRINT(
-          rasBasePASTE0(
-            " -> Index at Levels: ", rasBasePASTE0(vssLevels_, collapse = "   |   "), " !!!"
-          )
-        );
+        if (sbVerbose_) {
+          rasBasePRINT(
+            rasBasePASTE0(
+              " -> Index: ", rasBasePASTE0(vssLevels_, collapse = "  |  "), "."
+            )
+          );
+        }
 
         ###  Calculate the <descriptive statistics> of this grouping combination !!!
         coSTATS_ <- rcf_calc.desc.stats(
@@ -819,3 +838,5 @@
   });
 
 }
+
+

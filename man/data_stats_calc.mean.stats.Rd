@@ -13,7 +13,8 @@ data_stats_calc.mean.stats(
   sdConfInt = 0.95,
   siDeciPlaces = 3L,
   sbSortData = FALSE,
-  viSortTypeGroupVars = c(1, 1, 1),
+  viSortTypeGroupVars = c(1, 1, 1, 1, 1),
+  sbVerbose = FALSE,
   ...
 )
 }
@@ -33,9 +34,9 @@ variable, used to build the \verb{Sum_<x>} and \verb{Mean_<x>} column names when
 \code{ssVarY} itself is too long (default: \code{NULL}, i.e. use \code{ssVarY}).}
 
 \item{vsGroupVars}{(\link{character}) a Text (i.e. \link{character} \link{vector}) value that specifies the
-names of one, two or three grouping (i.e. predictor) variables of \code{dfIN} that
+names of one to five grouping (i.e. predictor) variables of \code{dfIN} that
 categorise the response variable. List them in their order of importance
-(e.g. \code{c("Year", "Month", "Site")}) and \strong{never use more than three}
+(e.g. \code{c("Year", "Month", "Site")}) and \strong{never use more than five}
 (default: \code{NULL}).}
 
 \item{sbRemNA}{(\link{logical}) a Boolean value that specifies whether rows whose response variable
@@ -61,8 +62,12 @@ specifies the data type of \strong{each grouping variable}, positionally
 \code{c("NUMERIC", "STRING", "MONTH", "DATE", "TIME", "DATE_TIME")} list
 (i.e. \code{1} == \code{"NUMERIC"}, \code{3} == \code{"MONTH"}). Sorting always proceeds
 from left to right: the first variable is the primary key, the
-second the secondary key, the third the tertiary key (default:
-\code{c(1, 1, 1)}).}
+second the secondary key, the third the tertiary key, and so on
+(default: \code{c(1, 1, 1, 1, 1)}).}
+
+\item{sbVerbose}{(\link{logical}) a Boolean value that specifies whether the per-grouping-level
+progress trace (i.e. \code{" -> Index: Grp 1 = '...'  |  Grp 2 = '...'"}) is
+printed to the R console while the statistics are compiled (default: \code{FALSE}).}
 
 \item{...}{Fall-through (i.e. "DotsArgs") arguments passed on to the internal \code{SEAFO} helpers.
 The most useful of these is \code{sbRunSelfID}, which switches the Function Self-ID
@@ -79,11 +84,11 @@ A \link{data.frame} (returned visibly) with one row per grouping level and \code
 \item \code{DescFlag} - a text flag listing every diagnostic raised for the group (\code{""} when clean).
 }
 
-A one-variable request therefore returns 15 columns, a two-variable request 16 columns and a
-three-variable request 17 columns. Every grouping level is retained: a group whose sample size
-is too small for a confidence interval (e.g. \code{n == 1}), or whose mode had to fall back to the
-smallest value, is returned with the relevant statistics and a \code{DescFlag} diagnostic rather
-than being dropped. \if{html}{\out{<br>}} \if{html}{\out{<br>}}
+A one-variable request therefore returns 15 columns, and each additional grouping variable adds
+one more (i.e. 16, 17, 18 and 19 columns for two, three, four and five grouping variables).
+Every grouping level is retained: a group whose sample size is too small for a confidence
+interval (e.g. \code{n == 1}), or whose mode had to fall back to the smallest value, is returned
+with the relevant statistics and a \code{DescFlag} diagnostic rather than being dropped. \if{html}{\out{<br>}} \if{html}{\out{<br>}}
 
 When an input argument is invalid (e.g. \code{dfIN = NULL} or a \code{vsGroupVars} value that is not a
 column of \code{dfIN}) the function posts a red diagnostic to the R console (via
@@ -98,7 +103,7 @@ of the legacy "Descriptive Stats Data Frame Creator" (\code{DSDFC}) script
 \code{data_hcrs_calc.tac.via.v01.hcr()} Data Function. \if{html}{\out{<br>}} \if{html}{\out{<br>}}
 
 The response variable (\code{ssVarY}) is summarised either in total (i.e. at single grouping level)
-or within \strong{one, two or three} categorical grouping variables (\code{vsGroupVars}). For every
+or within \strong{one to five} categorical grouping variables (\code{vsGroupVars}). For every
 group the function compiles the sample size (\code{n}), the minimum, maximum and range, the sum and
 the mean, the mode (with its frequency and percentage), the median, the standard deviation, the
 standard error of the mean and the confidence interval around the mean. A final \code{DescFlag}
@@ -183,9 +188,9 @@ and its \code{DescFlag} diagnostic instead.
 \subsection{Sorting}{
 
 When \code{sbSortData = TRUE} the records are ordered by the grouping variables \strong{from left to
-right} - i.e. \code{vsGroupVars[1]} is the primary key, \code{vsGroupVars[2]} the secondary key and
-\code{vsGroupVars[3]} the tertiary key. Each variable is sorted \strong{on the basis of its declared data
-type}, taken positionally from \code{viSortTypeGroupVars}: \if{html}{\out{<br>}}
+right} - i.e. \code{vsGroupVars[1]} is the primary key, \code{vsGroupVars[2]} the secondary key,
+\code{vsGroupVars[3]} the tertiary key, and so on up to \code{vsGroupVars[5]}. Each variable is sorted
+\strong{on the basis of its declared data type}, taken positionally from \code{viSortTypeGroupVars}: \if{html}{\out{<br>}}
 \itemize{
 \item \code{"NUMERIC"} (1) - coerced with \code{\link[base:as.numeric]{base::as.numeric()}}, so numeric-looking text such as
 \code{"10"} and \code{"2"} sorts as \code{2} then \code{10}; \if{html}{\out{<br>}}
@@ -203,19 +208,19 @@ a value cannot be parsed under its declared type, the original column is used as
 so sorting always succeeds and never raises an \verb{if (NA)} error.
 
 The returned \code{data.frame} always reports its groups \strong{grouping-variable-1-major}:
-\code{vsGroupVars[1]} is the primary key, \code{vsGroupVars[2]} the secondary key and \code{vsGroupVars[3]}
-the tertiary key. With \code{sbSortData = TRUE} that hierarchy follows the declared data types
-above; with \code{sbSortData = FALSE} it falls back to \emph{first appearance} order (i.e. the order in
-which each value is first encountered in \code{dfIN}), which mirrors the nest of loops in the legacy
-script. Either way the hierarchy is resolved in a \strong{single} hierarchical sort, so an incomplete
-combination grid (i.e. a year that occurs with only \emph{some} of the gear types) cannot interleave
-the levels of a lower-ranking variable.
+\code{vsGroupVars[1]} is the primary key, \code{vsGroupVars[2]} the secondary key, \code{vsGroupVars[3]} the
+tertiary key, and so on up to \code{vsGroupVars[5]}. With \code{sbSortData = TRUE} that hierarchy follows
+the declared data types above; with \code{sbSortData = FALSE} it falls back to \emph{first appearance}
+order (i.e. the order in which each value is first encountered in \code{dfIN}), which mirrors the
+nest of loops in the legacy script. Either way the hierarchy is resolved in a \strong{single}
+hierarchical sort, so an incomplete combination grid (i.e. a year that occurs with only \emph{some}
+of the gear types) cannot interleave the levels of a lower-ranking variable.
 }
 
 \subsection{Row order}{
 
-The returned table is ordered \emph{grouping-variable-1 major} (i.e. variable 1 first, then 2, then
-3), each variable in the order in which its values are first encountered in the (optionally
+The returned table is ordered \emph{grouping-variable-1 major} (i.e. variable 1 first, then 2, 3, 4
+and 5), each variable in the order in which its values are first encountered in the (optionally
 sorted) input data.
 }
 
@@ -262,13 +267,26 @@ coStats2 <- SEAFO::data_stats_calc.mean.stats(
 coStats2
 
 
-### THREE grouping variables (the maximum allowed) ...
+### THREE grouping variables ...
 coStats3 <- SEAFO::data_stats_calc.mean.stats(
   dfIN        = dfCPUE,
   ssVarY      = "Total Catch Weight kg",
   vsGroupVars = c("Year", "species_code", "gear_id_fk")
 )
 coStats3
+
+
+### FIVE grouping variables (the maximum allowed), sorted left to right ...
+coStats5 <- SEAFO::data_stats_calc.mean.stats(
+  dfIN                = dfCPUE,
+  ssVarY              = "Total Catch Weight kg",
+  ssVarYShort         = "Catch",
+  vsGroupVars         = c("Year", "SEAFO Div", "species_code", "gear_id_fk",
+                          "cat_Is_discard"),
+  sbSortData          = TRUE,
+  viSortTypeGroupVars = c(1, 2, 2, 2, 2)
+)
+coStats5
 }
 
 
