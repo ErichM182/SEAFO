@@ -97,19 +97,15 @@ bad call cannot corrupt the call stack.
 }
 \description{
 A SEAFO Data Function that compiles a one-row-per-group \if{html}{\out{<descriptive statistics>}} table for a
-single continuous response variable. It is the \code{SEAFO} package implementation (i.e. a recode)
-of the legacy "Descriptive Stats Data Frame Creator" (\code{DSDFC}) script
-\code{rcf_stats.calc.mean.se.sd.ci()}, rewritten in the house code style of the
-\code{data_hcrs_calc.tac.via.v01.hcr()} Data Function. \if{html}{\out{<br>}} \if{html}{\out{<br>}}
+single continuous response variable. The response variable (\code{ssVarY}) is summarised either in
+total (i.e. at single grouping level) or within \strong{one to five} categorical grouping variables
+(\code{vsGroupVars}). \if{html}{\out{<br>}} \if{html}{\out{<br>}}
 
-The response variable (\code{ssVarY}) is summarised either in total (i.e. at single grouping level)
-or within \strong{one to five} categorical grouping variables (\code{vsGroupVars}). For every
-group the function compiles the sample size (\code{n}), the minimum, maximum and range, the sum and
-the mean, the mode (with its frequency and percentage), the median, the standard deviation, the
-standard error of the mean and the confidence interval around the mean. A final \code{DescFlag}
-column records every diagnostic raised for a group (e.g. an undefined confidence interval, or
-a mode that had to fall back to the smallest observed value).
-\if{html}{\out{<br>}} \if{html}{\out{<br>}}
+For every group the function compiles the sample size (\code{n}), the minimum, maximum and range,
+the sum and the mean, the mode (with its frequency and percentage), the median, the standard
+deviation, the standard error of the mean and the confidence interval around the mean. A final
+\code{DescFlag} column records every diagnostic raised for a group (e.g. an undefined confidence
+interval, or a mode that had to fall back to the smallest observed value). \if{html}{\out{<br>}} \if{html}{\out{<br>}}
 
 The response variable cannot be a categorical or factor data type - it should be a continuous
 numeric data type (any non-numeric column is coerced with \code{\link[base:as.numeric]{base::as.numeric()}} before the
@@ -237,7 +233,7 @@ missing value in an unrelated column no longer removes a row from the statistics
 }
 }
 \examples{
-\dontrun{
+
 ### ONE grouping variable: the README demonstration CPUE data ...
 library(SEAFO)   # <- Loads the `SEAFO` library (if <already> installed locally).
 
@@ -246,7 +242,7 @@ dfCPUE <- utils::read.csv("data/dfSEAFO_GPS_CPUE.csv", check.names = FALSE)
 coStats <- SEAFO::data_stats_calc.mean.stats(
   dfIN         = dfCPUE,
   ssVarY       = "Total Catch Weight kg",
-  ssVarYShort  = "Catch",
+  ssVarYShort  = "Catch_kg",
   vsGroupVars  = "Year",
   sbRemNA      = TRUE,
   sdConfInt    = 0.95,
@@ -259,7 +255,7 @@ coStats   # <- One row per fishing year ===
 coStats2 <- SEAFO::data_stats_calc.mean.stats(
   dfIN                = dfCPUE,
   ssVarY              = "Total Catch Number",
-  ssVarYShort         = "Num",
+  ssVarYShort         = "Catch_n",
   vsGroupVars         = c("Year", "species_code"),
   sbSortData          = TRUE,
   viSortTypeGroupVars = c(1, 2)
@@ -287,7 +283,7 @@ coStats5 <- SEAFO::data_stats_calc.mean.stats(
   viSortTypeGroupVars = c(1, 2, 2, 2, 2)
 )
 coStats5
-}
+
 
 
 }

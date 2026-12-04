@@ -442,7 +442,7 @@ dfRawCPUE_[ dfRawCPUE_[["Set_Year"]] == 2010, c("Set_ID", "Vessel_ID","Set_Year"
 dfStatsCATCH_ <- SEAFO::data_stats_calc.mean.stats(
   dfIN = dfRawCPUE_, ssVarY = "Set_Tot_Catch_Kg", ssVarYShort = "Catch_kg", sbSortData = T,
   vsGroupVars = c("Set_Year", "Set_Month", "Vessel_ID"), viSortTypeGroupVars = c(1, 1, 2),
-  sbVerbose = F, sbRunSelfId = T
+  sbVerbose = F, sbRunSelfID = T
 )
 base::unique(dfStatsCATCH_$Set_Year)
 
