@@ -1,60 +1,185 @@
 #? ### ### ### ### ### ### ###
-#' @title Classify R functions on the basis of Code-Base-Weights (CBWs)
+#' @title Calculate Descriptive Statistics (Mean, SE, SD & CI) by Grouping Variable(s)
 #' @name data_stats_calc.mean.stats
-#' @family SEAFO DATA Functions
+#' @family DATA Functions (`SEAFO`)
 #'
 #'
 #' @description
-#' A <tiny> Helper Function that classifies a custom R function on the basis
-#' of the size of code that defines that functions (i.e. on the basis of the
-#' number of lines of code that constitutes the function itself). This custom
-#' function was intended to mainly support the MFMR Suite of R Functions, but
-#' can be utilized as a standalone function in other R packages.
+#' A SEAFO Data Function that compiles a one-row-per-group <descriptive statistics> table for a
+#' single continuous response variable. It is the `SEAFO` package implementation (i.e. a recode)
+#' of the legacy "Descriptive Stats Data Frame Creator" (`DSDFC`) script
+#' `rcf_stats.calc.mean.se.sd.ci()`, rewritten in the house code style of the
+#' `data_hcrs_calc.tac.via.v01.hcr()` Data Function. <br> <br>
+#'
+#' The response variable (`ssMeanVar`) is summarised either in total (i.e. a single grouping level)
+#' or within **one, two or three** categorical grouping variables (`vsGroupVars`). For every
+#' group the function compiles the sample size (`n`), the minimum, maximum and range, the sum and
+#' the mean, the mode (with its frequency and percentage), the median, the standard deviation, the
+#' standard error of the mean and the confidence interval around the mean. <br> <br>
+#'
+#' The response variable cannot be a categorical or factor data type - it should be a continuous
+#' numeric data type (any non-numeric column is coerced with [base::as.numeric()] before the
+#' statistics are calculated). <br> <br>
 #'
 #'
-#' @param siStartCELN an integer that denotes the START of the function's block
-#'                    of code. The Code Editor Line Number ("CELN") of the first
-#'                    line of code that defines a custom function.
-#' @param siStopCELN an integer that denotes the STOP (end) of the function's
-#'                   block of code. The Code Editor Line Number ("CELN") of the
-#'                   last line of code that defines a custom function - usually
-#'                   identified by a closing curly brace.
+#' @details
+#' ### Statistics returned
+#' For each grouping level the function returns: <br>
+#' - `n` - the sample size (number of rows in the group); <br>
+#' - `Min` / `Max` / `Range` - the smallest, largest and the difference between them; <br>
+#' - `Sum_<x>` / `Mean_<x>` - the total and the arithmetic mean, where `<x>` is
+#'   `ssMeanVarShort` (or `ssMeanVar` when no short name is supplied); <br>
+#' - `ModeValue` / `ModeFreq` / `ModePerc` - the most frequently observed value, the number of
+#'   times it occurs and that count as a percentage of the group; <br>
+#' - `Median` - the central value of the group; <br>
+#' - `StdDev` / `StdErr` - the standard deviation and the standard error of the mean
+#'   (i.e. `StdDev / sqrt(n)`); <br>
+#' - `ConfInts` - the confidence interval **half-width** around the mean
+#'   (i.e. `StdErr * qt(sdConfInt / 2 + 0.5, n - 1)`), not the lower and upper bounds.
+#'
+#' All statistics are rounded to `siDeciPlaces` decimal places, in the same order as the legacy
+#' script (i.e. `StdErr` is computed from the **rounded** `StdDev`, and `ConfInts` from the
+#' **rounded** `StdErr`).
+#'
+#' ### The mode
+#' The mode is derived from a frequency table of the observed values. Ties in frequency are
+#' resolved by a *stable* sort (ascending value, then descending frequency), so a tie always
+#' resolves to the **smallest** of the tied values. NB: for a truly continuous response variable
+#' every value may occur once, in which case the "mode" degenerates to the smallest value in the
+#' group. (This is the `ModeFreq` behaviour that the legacy script still listed as
+#' *work-in-progress*.)
+#'
+#' ### Missing & blank values
+#' When `sbRemNA = TRUE` the function first drops every row that carries a blank (`""`) character
+#' value and then every row that carries an `NA` anywhere (i.e. a complete-case filter over the
+#' *whole* data frame, not only over the response variable). Groups whose statistics are still
+#' `NA` afterwards - most commonly a group with `n == 1`, whose standard deviation is undefined -
+#' are dropped from the returned table by a final [stats::na.omit()].
+#'
+#' ### Sorting
+#' When `sbSortData = TRUE` the input data is sorted on `vsGroupVars` (variable 1 first, then 2,
+#' then 3) before the groups are compiled. The data type of each grouping variable is selected
+#' with `viSortTypeGroupVars`, whose integers are pointers into the internal list of sorting types
+#' `c("NUMERIC", "STRING", "MONTH", "DATE", "TIME", "DATE_TIME")`. An index that is missing, `NA`
+#' or outside the `1..6` range falls back to the default type (i.e. `"NUMERIC"`). The `"MONTH"`
+#' type accepts full month names (i.e. `"January"`) as well as their three-letter abbreviations
+#' (i.e. `"Jan"`) and sorts them chronologically rather than alphabetically.
+#'
+#' ### Row order
+#' The returned table is ordered *grouping-variable-1 major* (i.e. variable 1 first, then 2, then
+#' 3), each variable in the order in which its values are first encountered in the (optionally
+#' sorted) input data.
+#'
+#' ### Legacy corrections
+#' This recode corrects four defects of the 2021 script: (1) the sorting type of grouping
+#' variables 2 and 3 is now resolved from its *own* `viSortTypeGroupVars` element (the legacy
+#' code re-used element 1); (2) the three-variable branch now sub-sets the correct parent frame
+#' (the legacy code sub-setted `dfIN` instead of `dfLvlVar1`); (3) a missing or `NA` sorting-type
+#' index no longer raises an `if (NA)` error; and (4) the grouping columns keep their original
+#' R data type (the legacy pre-allocated placeholder data frame turned them all into `character`).
+#'
+#'
+#' @param dfIN ([data.frame]) a [data.frame] holding the data (i.e. the data set) to be summarised.
+#'             It must contain the response variable named by `ssMeanVar` and every grouping
+#'             variable named by `vsGroupVars` (default: `NULL`).
+#' @param ssMeanVar ([character]) a String or Text (i.e. [character] [vector]) value that specifies
+#'                  the name of the response variable (i.e. the column of `dfIN` that holds the
+#'                  continuous numeric variable to be summarised) (default: `NULL`).
+#' @param ssMeanVarShort ([character]) a String or Text (i.e. [character] [vector]) value that
+#'                       specifies a shortened (i.e. abbreviated) identifier for the response
+#'                       variable, used to build the `Sum_<x>` and `Mean_<x>` column names when
+#'                       `ssMeanVar` itself is too long (default: `NULL`, i.e. use `ssMeanVar`).
+#' @param vsGroupVars ([character]) a Text (i.e. [character] [vector]) value that specifies the
+#'                    names of one, two or three grouping (i.e. predictor) variables of `dfIN` that
+#'                    categorise the response variable. List them in their order of importance
+#'                    (e.g. `c("Year", "Month", "Site")`) and **never use more than three**
+#'                    (default: `NULL`).
+#' @param sbRemNA ([logical]) a Boolean value that specifies whether rows carrying `NA` (or blank
+#'                `""`) values should be removed from `dfIN` before the statistics are calculated
+#'                (default: `TRUE`).
+#' @param sdConfInt ([numeric]) a Numeric value that specifies the confidence level of the
+#'                  interval around the mean, expressed as a decimal (i.e. `0.95` for a 95%
+#'                  confidence interval) (default: `0.95`).
+#' @param siDeciPlaces ([integer]) an Integer value that specifies the number of decimal places to
+#'                     which every statistic is rounded (default: `3L`).
+#' @param sbSortData ([logical]) a Boolean value that specifies whether `dfIN` should be sorted on
+#'                   the grouping variables before the statistics are calculated (default:
+#'                   `FALSE`).
+#' @param viSortTypeGroupVars ([integer]) an Integer (i.e. [integer] [vector]) value that
+#'                            specifies the data type of each grouping variable for sorting
+#'                            purposes. The integers are pointers into the internal
+#'                            `c("NUMERIC", "STRING", "MONTH", "DATE", "TIME", "DATE_TIME")` list
+#'                            (i.e. `1` == `"NUMERIC"`, `3` == `"MONTH"`), one pointer per grouping
+#'                            variable (default: `c(1, 1, 1)`).
+#' @param ... Fall-through (i.e. "DotsArgs") arguments passed on to the internal `SEAFO` helpers.
+#'            The most useful of these is `sbRunSelfID`, which switches the Function Self-ID
+#'            console tracing on or off.
 #'
 #'
 #' @returns
-#' This function returns a single <abbreviated> character value that categorizes functions into five
-#' size classes based on their code base size (number of lines of code contained in function body):
-#'    * "TNY" -> a "Tiny" R Function (less than 28 lines of code);
-#'    * "SML" -> a "Small" R Function (between 28 & 280 lines of code);
-#'    * "MED" -> a "Medium" R Function (between 280 & 2800 lines of code);
-#'    * "LRG" -> a "Large" R Function (between 2800 & 28000 lines of code);
-#'    * "MSV" -> a "Massive" R Function (greater than 28000 lines of code);
+#' A [data.frame] (returned visibly) with one row per grouping level and `4 + n` columns, where
+#' `n` is the number of grouping variables supplied: <br>
+#' - the `vsGroupVars` columns themselves, in the order supplied; <br>
+#' - `n`, `Min`, `Max`, `Range`; <br>
+#' - `Sum_<x>`, `Mean_<x>`; <br>
+#' - `ModeValue`, `ModeFreq`, `ModePerc`, `Median`, `StdErr`, `StdDev`, `ConfInts`.
+#'
+#' A one-variable request therefore returns 14 columns, a two-variable request 15 columns and a
+#' three-variable request 16 columns. Grouping levels that still carry an `NA` statistic after the
+#' calculations (e.g. a group with `n == 1`) are dropped from the returned table. <br> <br>
+#'
+#' When an input argument is invalid (e.g. `dfIN = NULL` or a `vsGroupVars` value that is not a
+#' column of `dfIN`) the function posts a red diagnostic to the R console (via
+#' [SEAFO::info.post.note()]) and returns `NULL` invisibly - it never calls [base::stop()], so a
+#' bad call cannot corrupt the call stack.
 #'
 #'
 #' @examples
-#' ### Classify your Custom R Function as follows:
-#' require(SEAFO)   ### -> Ensures the "SEAFO" library is installed & loaded
+#' \dontrun{
+#' ### ONE grouping variable: the README demonstration CPUE data ...
+#' library(SEAFO)   # <- Loads the `SEAFO` library (if <already> installed locally).
 #'
-#' "myCustFuncR" <- function() {   ### <- Set this Code Editor Line Number "CELN"
-#'                                 ###    as the "siStartCELN" argument value !!!
+#' dfCPUE <- utils::read.csv("data/dfSEAFO_GPS_CPUE.csv", check.names = FALSE)
 #'
-#'    # Define your custom function code logic here !!!
+#' coStats <- SEAFO::data_stats_calc.mean.stats(
+#'   dfIN           = dfCPUE,
+#'   ssMeanVar      = "Total Catch Weight kg",
+#'   ssMeanVarShort = "Catch",
+#'   vsGroupVars    = "Year",
+#'   sbRemNA        = TRUE,
+#'   sdConfInt      = 0.95,
+#'   siDeciPlaces   = 2L
+#' )
+#' coStats   # <- One row per fishing year ===
 #'
-#'    # Classify your custom function ...
-#'    ssFuncType <- SEAFO::code.classify.func(1L, 14L)
-#'    base::cat(
-#'     base::paste0(
-#'       " => My Custom R Function Class == ", ssFuncType, " !!!\n"
-#'     )
-#'    )
 #'
-#' }   ### <- Set this Code Editor Line Number "CELN" as the "siStopCELN" arg value !!!
+#' ### TWO grouping variables, sorted NUMERIC (1) then MONTH (3) ...
+#' coStats2 <- SEAFO::data_stats_calc.mean.stats(
+#'   dfIN                = dfCPUE,
+#'   ssMeanVar           = "Total Catch Number",
+#'   ssMeanVarShort      = "Num",
+#'   vsGroupVars         = c("Year", "species_code"),
+#'   sbSortData          = TRUE,
+#'   viSortTypeGroupVars = c(1, 2)
+#' )
+#' coStats2
+#'
+#'
+#' ### THREE grouping variables (the maximum allowed) ...
+#' coStats3 <- SEAFO::data_stats_calc.mean.stats(
+#'   dfIN        = dfCPUE,
+#'   ssMeanVar   = "Total Catch Weight kg",
+#'   vsGroupVars = c("Year", "species_code", "gear_id_fk")
+#' )
+#' coStats3
+#' }
 #'
 #'
 #' @export
 #? ### ### ###
 "data_stats_calc.mean.stats" <- function(
-  siStartCELN=NULL, siStopCELN=NULL, ...
+  dfIN=NULL, ssMeanVar=NULL, ssMeanVarShort=NULL, vsGroupVars=NULL, sbRemNA=TRUE,
+  sdConfInt=0.95, siDeciPlaces=3L, sbSortData=FALSE, viSortTypeGroupVars=c(1,1,1), ...
 ) {
 
   base::suppressMessages({
@@ -63,35 +188,27 @@
     ####   STEP 01 - Define "Function Self-ID" R Objects   ####
     RCT_RUNTIME_FUNC_START_ <- base::Sys.time();                  # <- Capture <active> DateTime !!!
     RCT_TAG_FUNC_LIBR_ID_   <- "SEAFO";                           # <- R Library Identifier !!!
-    RCT_TAG_FUNC_ID_SHORT_  <- "TAC.v01.HCR";                     # <- Function ID - SHORT !!!
+    RCT_TAG_FUNC_ID_SHORT_  <- "Calc.Mean.Stats";                 # <- Function ID - SHORT !!!
     RCT_TAG_FUNC_ID_121_    <- "data_stats_calc.mean.stats";      # <- Function ID - 1:1 (121) !!!
     RCT_TAG_FUNC_ID_LONG_   <- "SEAFO::DATA_STATS_Calc.Mean.Stats";   # <- Func-ID - LONG !!!
 
-    RCT_INT_CELN_START_ <- 55L;   # <- The Code Editor Line Number (CELN) at which the function
-                                  #    OPENING <normal> brace/bracket "(" is located !!!
-    RCT_INT_CELN_STOP_  <- 123L;   # <- The Code Editor Line Number (CELN) at which the function
+    RCT_INT_CELN_START_ <- 180L;   # <- The Code Editor Line Number (CELN) at which the function
+                                   #    OPENING <normal> brace/bracket "(" is located !!!
+    RCT_INT_CELN_STOP_  <- 654L;   # <- The Code Editor Line Number (CELN) at which the function
                                    #    CLOSING <curly> brace/bracket "}" is located !!!
 
 
 
     ####   STEP 02 - Internalize all Function Arguments <Func-Args>   ####
-    snCurrTAC_        <- snCurrTAC;
-    ssVarYear_        <- ssVarYear;
-    snCurrYear_       <- snCurrYear;
-    dfRawCPUEs_       <- dfRawCPUEs;
-    ssVarCatch_       <- ssVarCatch;
-    sbCalcSlope_      <- sbCalcSlope;
-    snSlopeCPUE_      <- snSlopeCPUE;
-    ssVarEffort_      <- ssVarEffort;
-    ssColorLine_      <- ssColorLine;
-    vsPlotTitles_     <- vsPlotTitles;
-    sbPrintPlots_     <- sbPrintPlots;
-    ssLabelAxisX_     <- ssLabelAxisX;
-    ssLabelAxisY_     <- ssLabelAxisY;
-    enUnitsCatch_     <- enUnitsCatch;
-    enUnitsEffort_    <- enUnitsEffort;
-    ssColorPoints_    <- ssColorPoints;
-    snLimFlucPercTAC_ <- snLimFlucPercTAC;
+    dfIN_                <- dfIN;
+    ssMeanVar_           <- ssMeanVar;
+    ssMeanVarShort_      <- ssMeanVarShort;
+    vsGroupVars_         <- vsGroupVars;
+    sbRemNA_             <- sbRemNA;
+    sdConfInt_           <- sdConfInt;
+    siDeciPlaces_        <- siDeciPlaces;
+    sbSortData_          <- sbSortData;
+    viSortTypeGroupVars_ <- viSortTypeGroupVars;
 
     coDotsArgs_ <- base::list(...);   # <- Capture all the "DotsArgs" values here !!!
 
@@ -112,14 +229,426 @@
     ###           external functions used in this R function; while at the same time shielding these
     ###           calls from R's infamous search-path (name) masking behaviour.
     rasBaseC                <- base::c;
-    rasBaseABS              <- base::abs;
     rasBaseANY              <- base::any;
     rasBaseREP              <- base::rep;
     rasBaseSUM              <- base::sum;
     rasBaseMIN              <- base::min;
+    rasBaseMAX              <- base::max;
+    rasBaseMEAN             <- base::mean;
+    rasBaseSQRT             <- base::sqrt;
+    rasBaseLIST             <- base::list;
+    rasBaseNROW             <- base::nrow;
+    rasBaseNCOL             <- base::ncol;
+    rasBaseNAMES            <- base::names;
+    rasBaseMATCH            <- base::match;
+    rasBaseNCHAR            <- base::nchar;
+    rasBaseTABLE            <- base::table;
+    rasBaseREV              <- base::rev;
+    rasBaseIsNA             <- base::is.na;
+    rasBaseORDER            <- base::order;
+    rasBaseROUND            <- base::round;
+    rasBasePRINT            <- base::print;
+    rasBaseDoCALL           <- base::do.call;
+    rasBaseUNIQUE           <- base::unique;
+    rasBaseRETURN           <- base::return;
+    rasBaseIfELSE           <- base::ifelse;
+    rasBasePASTE0           <- base::paste0;
+    rasBaseLENGTH           <- base::length;
+    rasBaseIsNULL           <- base::is.null;
+    rasBaseSEQLEN           <- base::seq_len;
+    rasBaseINVISIBLE        <- base::invisible;
+    rasBaseAsNUMERIC        <- base::as.numeric;
+    rasBaseAsCHARACTER      <- base::as.character;
+    rasBaseIsCHARACTER      <- base::is.character;
+    rasBaseIsDATAFRAME      <- base::is.data.frame;
+
+    rasStatsSD              <- stats::sd;
+    rasStatsQT              <- stats::qt;
+    rasStatsMEDIAN          <- stats::median;
+    rasStatsNA.OMIT         <- stats::na.omit;
+
+    rasSeafoCOLORS          <- SEAFO::RENV_COLOURS;
+    rasSeafoPostNOTE        <- SEAFO::info.post.note;
+    rasSeafoPostFSID        <- SEAFO::info.post.func.self.id;
+    rasSeafoGetCELN         <- SEAFO::code_editor.fetch.celn;
+
+
+
+    ####   STEP 04 - Compile <internal> Helper Functions   ####
+    ##  Define custom functions (only) used <internally> by this R function !!!
+    RCT_SORT_TYPES_ <- rasBaseC(   # <- The 6 data sorting types (level pointers) !!!
+      "NUMERIC", "STRING", "MONTH", "DATE", "TIME", "DATE_TIME"
+    );
+
+    rcf_get.sort.type <- function(siIdx=NULL) {
+      ###  Resolve a `viSortTypeGroupVars` index into a <data sorting type> name. An index that
+      ###  is missing, `NA` or outside the 1..6 range falls back to the DEFAULT ("NUMERIC") !!!
+      if (rasBaseLENGTH(siIdx) != 1L || rasBaseIsNA(siIdx) ||
+          siIdx < 1L || siIdx > rasBaseLENGTH(RCT_SORT_TYPES_)) {
+        rasBaseRETURN(RCT_SORT_TYPES_[1L]);
+      }
+      rasBaseRETURN(RCT_SORT_TYPES_[siIdx]);
+    }
+
+    rcf_get.month.number <- function(vsMonths=NULL) {
+      ###  Convert full month names ("January") or their 3-letter abbreviations ("Jan") into the
+      ###  ordinal month number (i.e. 1..12) so that they can be sorted chronologically !!!
+      vsMonths_ <- rasBaseAsCHARACTER(vsMonths);
+      if (rasBaseLENGTH(vsMonths_) == 0L) {
+        rasBaseRETURN(rasBaseAsNUMERIC(vsMonths_));
+      }
+      if (rasBaseMAX(rasBaseNCHAR(vsMonths_)) == 3L) {
+        rasBaseRETURN(rasBaseMATCH(vsMonths_, base::month.abb));
+      }
+      rasBaseRETURN(rasBaseMATCH(vsMonths_, base::month.name));
+    }
+
+    rcf_is.group.row <- function(voCol=NULL, voVal=NULL) {
+      ###  TRUE for every element of `voCol` that matches the single grouping value `voVal`
+      ###  (i.e. `NA` values are matched to `NA` values) !!!
+      if (rasBaseLENGTH(voVal) == 0L || rasBaseIsNA(voVal)) {
+        rasBaseRETURN(rasBaseIsNA(voCol));
+      }
+      rasBaseRETURN(!rasBaseIsNA(voCol) & voCol == voVal);
+    }
+
+    rcf_calc.mode <- function(voVarY=NULL) {
+      ###  Compile the mode (i.e. the most frequent value), its frequency & its percentage !!!
+      coTBL_   <- rasBaseTABLE(voVarY);
+      vnVALS_  <- rasBaseAsNUMERIC(rasBaseNAMES(coTBL_));
+      vnFREQS_ <- rasBaseAsNUMERIC(coTBL_);
+      vnPERCS_ <- (vnFREQS_ / rasBaseSUM(vnFREQS_)) * 100;
+      ###  Sort by <value> ascending first and by <frequency> descending second (a STABLE sort,
+      ###  so that a tie in frequency always resolves to the SMALLEST observed value) !!!
+      voiORDER_ <- rasBaseORDER(vnVALS_, method = "radix");
+      vnVALS_   <- vnVALS_[voiORDER_];
+      vnFREQS_  <- vnFREQS_[voiORDER_];
+      vnPERCS_  <- vnPERCS_[voiORDER_];
+      voiORDER_ <- rasBaseORDER(vnFREQS_, decreasing = TRUE, method = "radix");
+      rasBaseRETURN(
+        rasBaseLIST(
+          "MODE_VALUE" = vnVALS_[voiORDER_[1L]],
+          "MODE_FREQ"  = vnFREQS_[voiORDER_[1L]],
+          "MODE_PERC"  = vnPERCS_[voiORDER_[1L]]
+        )
+      );
+    }
+
+    rcf_calc.desc.stats <- function(
+      dfData=NULL, ssVarY=NULL, snConfInt=NULL, siDeciPlaces=NULL
+    ) {
+      ###  Compile the <descriptive statistics> of ONE grouping level of the response variable !!!
+      ###  NB: the rounding <order> is the same as the legacy script (i.e. `StdErr` is derived
+      ###      from the ROUNDED `StdDev`, and `ConfInts` from the ROUNDED `StdErr`) !!!
+      vnVals_   <- rasBaseAsNUMERIC(dfData[[ssVarY]]);
+      siN_      <- rasBaseNROW(dfData);
+      snSTDEV_  <- rasBaseROUND(rasStatsSD(vnVals_), siDeciPlaces);
+      snSTDERR_ <- rasBaseROUND(snSTDEV_ / rasBaseSQRT(siN_), siDeciPlaces);
+      snCONFNT_ <- rasBaseROUND(
+        snSTDERR_ * rasStatsQT((snConfInt / 2) + 0.5, siN_ - 1L), siDeciPlaces
+      );
+      coMODE_   <- rcf_calc.mode(vnVals_);
+      rasBaseRETURN(
+        rasBaseC(
+          "N"         = siN_,
+          "MIN"       = rasBaseROUND(rasBaseMIN(vnVals_), siDeciPlaces),
+          "MAX"       = rasBaseROUND(rasBaseMAX(vnVals_), siDeciPlaces),
+          "RANGE"     = rasBaseROUND(rasBaseMAX(vnVals_) - rasBaseMIN(vnVals_), siDeciPlaces),
+          "SUM"       = rasBaseROUND(rasBaseSUM(vnVals_), siDeciPlaces),
+          "MEAN"      = rasBaseROUND(rasBaseMEAN(vnVals_), siDeciPlaces),
+          "MODEVALUE" = rasBaseROUND(coMODE_[["MODE_VALUE"]], siDeciPlaces),
+          "MODEFREQ"  = rasBaseROUND(coMODE_[["MODE_FREQ"]], siDeciPlaces),
+          "MODEPERC"  = rasBaseROUND(coMODE_[["MODE_PERC"]], siDeciPlaces),
+          "MEDIAN"    = rasBaseROUND(rasStatsMEDIAN(vnVals_), siDeciPlaces),
+          "STDERR"    = snSTDERR_,
+          "STDEV"     = snSTDEV_,
+          "CONFINT"   = snCONFNT_
+        )
+      );
+    }
+
+
+
+    ####   STEP 05 - Sequential Function Code Logic   ####
+    ####   5.1 - Critical NULL Checks   ####
+    sbExitOnError_ <- FALSE;
+    if (rasBaseIsNULL(dfIN_)) {   # <- Input data frame null check !!!
+      sbExitOnError_ <- TRUE;
+      rasSeafoPostNOTE(
+        siCallCELN = rasSeafoGetCELN(
+          ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+          sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 1L
+        ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+        csColorBody = rasSeafoCOLORS$RedFORE, csColorHead = rasSeafoCOLORS$RedFORE,
+        ssBody = "INPUT DATA FRAME [ dfIN ] CANNOT BE NULL !!!", ...
+      );
+    }
+
+    if (!sbExitOnError_ && !rasBaseIsDATAFRAME(dfIN_)) {   # <- Input data frame class check !!!
+      sbExitOnError_ <- TRUE;
+      rasSeafoPostNOTE(
+        siCallCELN = rasSeafoGetCELN(
+          ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+          sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 2L
+        ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+        csColorBody = rasSeafoCOLORS$RedFORE, csColorHead = rasSeafoCOLORS$RedFORE,
+        ssBody = "INPUT DATA FRAME [ dfIN ] IS NOT A DATA FRAME !!!", ...
+      );
+    }
+
+    if (!sbExitOnError_ && rasBaseIsNULL(ssMeanVar_)) {   # <- Response variable null check !!!
+      sbExitOnError_ <- TRUE;
+      rasSeafoPostNOTE(
+        siCallCELN = rasSeafoGetCELN(
+          ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+          sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 3L
+        ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+        csColorBody = rasSeafoCOLORS$RedFORE, csColorHead = rasSeafoCOLORS$RedFORE,
+        ssBody = "RESPONSE VARIABLE [ ssMeanVar ] CANNOT BE NULL !!!", ...
+      );
+    }
+
+    if (!sbExitOnError_ && rasBaseIsNULL(vsGroupVars_)) {   # <- Grouping vars null check !!!
+      sbExitOnError_ <- TRUE;
+      rasSeafoPostNOTE(
+        siCallCELN = rasSeafoGetCELN(
+          ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+          sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 4L
+        ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+        csColorBody = rasSeafoCOLORS$RedFORE, csColorHead = rasSeafoCOLORS$RedFORE,
+        ssBody = "GROUPING VARIABLES VECTOR [ vsGroupVars ] CANNOT BE NULL !!!", ...
+      );
+    }
+
+
+
+    ####   5.2 - Structural Checks (i.e. variable names & grouping-variable count)   ####
+    if (!sbExitOnError_ && !(ssMeanVar_ %in% rasBaseNAMES(dfIN_))) {   # <- Name accuracy !!!
+      sbExitOnError_ <- TRUE;
+      rasSeafoPostNOTE(
+        siCallCELN = rasSeafoGetCELN(
+          ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+          sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 5L
+        ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+        csColorBody = rasSeafoCOLORS$RedFORE, csColorHead = rasSeafoCOLORS$RedFORE,
+        ssBody = rasBasePASTE0(
+          "RESPONSE VARIABLE [ ssMeanVar ] NOT FOUND IN [ dfIN ] DATAFRAME ('",
+          ssMeanVar_, "') !!!"
+        ), ...
+      );
+    }
+
+    if (!sbExitOnError_ && rasBaseLENGTH(vsGroupVars_) > 3L) {   # <- Maximum of 3 groupings !!!
+      sbExitOnError_ <- TRUE;
+      rasSeafoPostNOTE(
+        siCallCELN = rasSeafoGetCELN(
+          ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+          sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 6L
+        ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+        csColorBody = rasSeafoCOLORS$RedFORE, csColorHead = rasSeafoCOLORS$RedFORE,
+        ssBody = rasBasePASTE0(
+          "GROUPING VARIABLES [ vsGroupVars ] NUMBER MAY NOT EXCEED A MAX OF 3 (got ",
+          rasBaseLENGTH(vsGroupVars_), ") !!!"
+        ), ...
+      );
+    }
+
+    vssGroupsMISSING_ <- NULL;
+    if (!sbExitOnError_) {
+      vssGroupsMISSING_ <- vsGroupVars_[!(vsGroupVars_ %in% rasBaseNAMES(dfIN_))];
+    }
+    if (!sbExitOnError_ && rasBaseLENGTH(vssGroupsMISSING_) > 0L) {   # <- Names accuracy !!!
+      sbExitOnError_ <- TRUE;
+      rasSeafoPostNOTE(
+        siCallCELN = rasSeafoGetCELN(
+          ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+          sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 7L
+        ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+        csColorBody = rasSeafoCOLORS$RedFORE, csColorHead = rasSeafoCOLORS$RedFORE,
+        ssBody = rasBasePASTE0(
+          "GROUPING VARIABLE(S) [ vsGroupVars ] NOT FOUND IN [ dfIN ] DATAFRAME ('",
+          rasBasePASTE0(vssGroupsMISSING_, collapse = "', '"), "') !!!"
+        ), ...
+      );
+    }
+
+
+
+    ####   5.3 - Run MAIN Function Code Logic   ####
+    if (!sbExitOnError_) {
+
+      ####   5.3.1 - Remove <NA> & blank ('') rows from the input data set (if requested) !!!
+      siRowsBEFORE_ <- rasBaseNROW(dfIN_);
+      if (sbRemNA_) {
+        vbiISBLANK_ <- rasBaseREP(FALSE, siRowsBEFORE_);
+        for (ssVarCOL_ in rasBaseNAMES(dfIN_)) {   # <- NB: blank ('') cell values only !!!
+          if (rasBaseIsCHARACTER(dfIN_[[ssVarCOL_]])) {
+            vbiISBLANK_ <- vbiISBLANK_ | (dfIN_[[ssVarCOL_]] == "");
+          }
+        }
+        dfIN_ <- dfIN_[!vbiISBLANK_, , drop = FALSE];
+        dfIN_ <- rasStatsNA.OMIT(dfIN_);
+        siRowsREMOVED_ <- siRowsBEFORE_ - rasBaseNROW(dfIN_);
+        rasSeafoPostNOTE(
+          siCallCELN = rasSeafoGetCELN(
+            ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+            sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 8L
+          ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+          ssBody = rasBasePASTE0(
+            "REMOVED ", siRowsREMOVED_,
+            rasBaseIfELSE(siRowsREMOVED_ == 1L, " row ", " rows "),
+            "carrying 'NA' or blank ('') values -> ", rasBaseNROW(dfIN_), " row(s) remain !!!"
+          ), ...
+        );
+      }
+
+      ####   5.3.2 - Resolve the <data sorting types> of the grouping variables !!!
+      vssSortTYPES_ <- rasBaseREP(RCT_SORT_TYPES_[1L], rasBaseLENGTH(vsGroupVars_));
+      if (sbSortData_) {
+        for (siIdxVAR_ in rasBaseSEQLEN(rasBaseLENGTH(vsGroupVars_))) {
+          vssSortTYPES_[siIdxVAR_] <- rcf_get.sort.type(viSortTypeGroupVars_[siIdxVAR_]);
+        }
+      }
+
+      ####   5.3.3 - Sort the input data set on the grouping variables (if requested) !!!
+      if (sbSortData_) {
+        dfSortKEYS_ <- dfIN_[, vsGroupVars_, drop = FALSE];
+        for (ssVarGROUP_ in vsGroupVars_) {
+          siIdxVAR_ <- rasBaseMATCH(ssVarGROUP_, vsGroupVars_);
+          if (vssSortTYPES_[siIdxVAR_] == RCT_SORT_TYPES_[3L]) {   # <- NB: "MONTH" type !!!
+            dfSortKEYS_[[ssVarGROUP_]] <- rcf_get.month.number(dfIN_[[ssVarGROUP_]]);
+          }
+        }
+        dfIN_ <- dfIN_[rasBaseDoCALL(rasBaseORDER, dfSortKEYS_), , drop = FALSE];
+        rasSeafoPostNOTE(
+          siCallCELN = rasSeafoGetCELN(
+            ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+            sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 9L
+          ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+          ssBody = rasBasePASTE0(
+            "DATA SORTING APPLIED: ",
+            rasBasePASTE0(
+              "'", vsGroupVars_, "' (", vssSortTYPES_, ")", collapse = ", "
+            ), " !!!"
+          ), ...
+        );
+      }
+
+      ####   5.3.4 - Compile the <unique> grouping variable combinations !!!
+      dfGROUPS_ <- rasBaseUNIQUE(dfIN_[, vsGroupVars_, drop = FALSE]);
+      ###  Re-order <grouping-variable-1-major> (i.e. variable 1 first, then 2, then 3), each
+      ###  variable in <first appearance> order - this mirrors the legacy script's nesting !!!
+      for (ssVarORDER_ in rasBaseREV(vsGroupVars_)) {
+        voiRANK_  <- rasBaseMATCH(
+          dfGROUPS_[[ssVarORDER_]], rasBaseUNIQUE(dfGROUPS_[[ssVarORDER_]])
+        );
+        dfGROUPS_ <- dfGROUPS_[rasBaseORDER(voiRANK_, method = "radix"), , drop = FALSE];
+      }
+
+      ####   5.3.5 - Prime the <descriptive stats> output data frame !!!
+      siNGROUPS_    <- rasBaseNROW(dfGROUPS_);
+      ssMeanTITLE_  <- rasBaseIfELSE(
+        rasBaseIsNULL(ssMeanVarShort_), ssMeanVar_, ssMeanVarShort_
+      );
+      vssColsCOUNTS_ <- rasBaseC(
+        "n", "Min", "Max", "Range",
+        rasBasePASTE0("Sum_", ssMeanTITLE_), rasBasePASTE0("Mean_", ssMeanTITLE_)
+      );
+      vssColsSTATS_  <- rasBaseC(
+        "ModeValue", "ModeFreq", "ModePerc", "Median", "StdErr", "StdDev", "ConfInts"
+      );
+      vssColsALL_    <- rasBaseC(vssColsCOUNTS_, vssColsSTATS_);
+
+      dfStatsOUT_ <- dfGROUPS_;   # <- Keeps the grouping columns & their original R data types !!!
+      dfStatsOUT_[["n"]] <- rasBaseREP(NA_integer_, siNGROUPS_);
+      for (ssVarCOL_ in vssColsALL_[-1L]) {
+        dfStatsOUT_[[ssVarCOL_]] <- rasBaseREP(NA_real_, siNGROUPS_);
+      }
+
+      ####   5.3.6 - Calculate the descriptive statistics for every grouping level !!!
+      for (siRow_ in rasBaseSEQLEN(siNGROUPS_)) {
+
+        ###  Extract only the data that matches this <grouping> combination !!!
+        vbiKEEP_ <- rasBaseREP(TRUE, rasBaseNROW(dfIN_));
+        for (ssVarGROUP_ in vsGroupVars_) {
+          vbiKEEP_ <- vbiKEEP_ & rcf_is.group.row(
+            voCol = dfIN_[[ssVarGROUP_]], voVal = dfGROUPS_[[ssVarGROUP_]][siRow_]
+          );
+        }
+        dfSUBSET_ <- dfIN_[vbiKEEP_, , drop = FALSE];
+
+        ###  Post the <current> grouping level index to the R console (legacy debug trace) !!!
+        vssLevels_ <- rasBaseREP("", rasBaseLENGTH(vsGroupVars_));
+        for (siIdxVAR_ in rasBaseSEQLEN(rasBaseLENGTH(vsGroupVars_))) {
+          vssLevels_[siIdxVAR_] <- rasBasePASTE0(
+            "Grp ", siIdxVAR_, " = '", rasBaseAsCHARACTER(dfGROUPS_[siRow_, siIdxVAR_]), "'"
+          );
+        }
+        rasBasePRINT(
+          rasBasePASTE0(
+            " -> Index at Levels: ", rasBasePASTE0(vssLevels_, collapse = "   |   "), " !!!"
+          )
+        );
+
+        ###  Calculate the <descriptive statistics> of this grouping combination !!!
+        coSTATS_ <- rcf_calc.desc.stats(
+          dfData = dfSUBSET_, ssVarY = ssMeanVar_,
+          snConfInt = sdConfInt_, siDeciPlaces = siDeciPlaces_
+        );
+
+        ###  Populate the <pre-allocated> output data frame columns !!!
+        dfStatsOUT_[siRow_, "n"]           <- rasBaseNROW(dfSUBSET_);
+        dfStatsOUT_[siRow_, "Min"]         <- coSTATS_[["MIN"]];
+        dfStatsOUT_[siRow_, "Max"]         <- coSTATS_[["MAX"]];
+        dfStatsOUT_[siRow_, "Range"]       <- coSTATS_[["RANGE"]];
+        dfStatsOUT_[siRow_, vssColsCOUNTS_[5L]] <- coSTATS_[["SUM"]];
+        dfStatsOUT_[siRow_, vssColsCOUNTS_[6L]] <- coSTATS_[["MEAN"]];
+        dfStatsOUT_[siRow_, "ModeValue"]   <- coSTATS_[["MODEVALUE"]];
+        dfStatsOUT_[siRow_, "ModeFreq"]    <- coSTATS_[["MODEFREQ"]];
+        dfStatsOUT_[siRow_, "ModePerc"]    <- coSTATS_[["MODEPERC"]];
+        dfStatsOUT_[siRow_, "Median"]      <- coSTATS_[["MEDIAN"]];
+        dfStatsOUT_[siRow_, "StdErr"]      <- coSTATS_[["STDERR"]];
+        dfStatsOUT_[siRow_, "StdDev"]      <- coSTATS_[["STDEV"]];
+        dfStatsOUT_[siRow_, "ConfInts"]    <- coSTATS_[["CONFINT"]];
+
+      }
+
+      ####   5.3.7 - Drop the <NA> grouping levels & post the <completed> results note !!!
+      dfStatsOUT_ <- rasStatsNA.OMIT(dfStatsOUT_);
+      rasSeafoPostNOTE(
+        siCallCELN = rasSeafoGetCELN(
+          ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
+          sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 10L
+        ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
+        ssBody = rasBasePASTE0(
+          "COMPLETED: ", rasBaseNROW(dfStatsOUT_), " row(s) x ",
+          rasBaseNCOL(dfStatsOUT_), " column(s) | ", rasBaseLENGTH(vsGroupVars_),
+          " grouping variable(s) | confidence level = ", sdConfInt_ * 100, "%"
+        ), ...
+      );
+
+    }
+
+
+
+    ### Run Function Self-ID (EXIT) Notification here !!!
+    RCT_RUNTIME_FUNC_STOP_ <- base::Sys.time();                  # <- Capture <active> DateTime !!!
+    rasSeafoPostFSID(
+      ssFuncSelfID = RCT_TAG_FUNC_ID_LONG_,  siFuncMode01L = 0L,
+      siStartCELN = RCT_INT_CELN_START_, siStopCELN = RCT_INT_CELN_STOP_,
+      sbRunSelfID = coDotsArgs_[[SEAFO::RENV_FSID$F_ARGS_BOOL_RUN_SELF_ID]],
+      csTimeStart = RCT_RUNTIME_FUNC_START_, csTimeStop = RCT_RUNTIME_FUNC_STOP_
+    );
+
+
+
+    ####   5.4 - Return Result to Function Call   ####
+    if (sbExitOnError_) {
+      rasBaseRETURN(rasBaseINVISIBLE(NULL));          # <- Exit run-time gracefully (no result) !!!
+    } else {
+      rasBaseRETURN(dfStatsOUT_);                     # <- Hand-over the <stats> data frame !!!
+    }
 
   });
 
 }
-
-

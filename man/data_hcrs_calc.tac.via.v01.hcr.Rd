@@ -236,4 +236,8 @@ coHCR$PLOT_HCR       # <- The HCR Plot (a `ggplot` object) !!!
 
 
 }
+\seealso{
+Other DATA Functions (\code{SEAFO}):
+\code{\link[=data_stats_calc.mean.stats]{data_stats_calc.mean.stats()}}
+}
 \concept{DATA Functions (\code{SEAFO})}

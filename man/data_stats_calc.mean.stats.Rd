@@ -2,57 +2,217 @@
 % Please edit documentation in R/DATA_STATS_Calc.Mean.Stats.R
 \name{data_stats_calc.mean.stats}
 \alias{data_stats_calc.mean.stats}
-\title{Classify R functions on the basis of Code-Base-Weights (CBWs)}
+\title{Calculate Descriptive Statistics (Mean, SE, SD & CI) by Grouping Variable(s)}
 \usage{
-data_stats_calc.mean.stats(siStartCELN = NULL, siStopCELN = NULL, ...)
+data_stats_calc.mean.stats(
+  dfIN = NULL,
+  ssMeanVar = NULL,
+  ssMeanVarShort = NULL,
+  vsGroupVars = NULL,
+  sbRemNA = TRUE,
+  sdConfInt = 0.95,
+  siDeciPlaces = 3L,
+  sbSortData = FALSE,
+  viSortTypeGroupVars = c(1, 1, 1),
+  ...
+)
 }
 \arguments{
-\item{siStartCELN}{an integer that denotes the START of the function's block
-of code. The Code Editor Line Number ("CELN") of the first
-line of code that defines a custom function.}
+\item{dfIN}{(\link{data.frame}) a \link{data.frame} holding the data (i.e. the data set) to be summarised.
+It must contain the response variable named by \code{ssMeanVar} and every grouping
+variable named by \code{vsGroupVars} (default: \code{NULL}).}
 
-\item{siStopCELN}{an integer that denotes the STOP (end) of the function's
-block of code. The Code Editor Line Number ("CELN") of the
-last line of code that defines a custom function - usually
-identified by a closing curly brace.}
+\item{ssMeanVar}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that specifies
+the name of the response variable (i.e. the column of \code{dfIN} that holds the
+continuous numeric variable to be summarised) (default: \code{NULL}).}
+
+\item{ssMeanVarShort}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that
+specifies a shortened (i.e. abbreviated) identifier for the response
+variable, used to build the \verb{Sum_<x>} and \verb{Mean_<x>} column names when
+\code{ssMeanVar} itself is too long (default: \code{NULL}, i.e. use \code{ssMeanVar}).}
+
+\item{vsGroupVars}{(\link{character}) a Text (i.e. \link{character} \link{vector}) value that specifies the
+names of one, two or three grouping (i.e. predictor) variables of \code{dfIN} that
+categorise the response variable. List them in their order of importance
+(e.g. \code{c("Year", "Month", "Site")}) and \strong{never use more than three}
+(default: \code{NULL}).}
+
+\item{sbRemNA}{(\link{logical}) a Boolean value that specifies whether rows carrying \code{NA} (or blank
+\code{""}) values should be removed from \code{dfIN} before the statistics are calculated
+(default: \code{TRUE}).}
+
+\item{sdConfInt}{(\link{numeric}) a Numeric value that specifies the confidence level of the
+interval around the mean, expressed as a decimal (i.e. \code{0.95} for a 95\%
+confidence interval) (default: \code{0.95}).}
+
+\item{siDeciPlaces}{(\link{integer}) an Integer value that specifies the number of decimal places to
+which every statistic is rounded (default: \code{3L}).}
+
+\item{sbSortData}{(\link{logical}) a Boolean value that specifies whether \code{dfIN} should be sorted on
+the grouping variables before the statistics are calculated (default:
+\code{FALSE}).}
+
+\item{viSortTypeGroupVars}{(\link{integer}) an Integer (i.e. \link{integer} \link{vector}) value that
+specifies the data type of each grouping variable for sorting
+purposes. The integers are pointers into the internal
+\code{c("NUMERIC", "STRING", "MONTH", "DATE", "TIME", "DATE_TIME")} list
+(i.e. \code{1} == \code{"NUMERIC"}, \code{3} == \code{"MONTH"}), one pointer per grouping
+variable (default: \code{c(1, 1, 1)}).}
+
+\item{...}{Fall-through (i.e. "DotsArgs") arguments passed on to the internal \code{SEAFO} helpers.
+The most useful of these is \code{sbRunSelfID}, which switches the Function Self-ID
+console tracing on or off.}
 }
 \value{
-This function returns a single \if{html}{\out{<abbreviated>}} character value that categorizes functions into five
-size classes based on their code base size (number of lines of code contained in function body):
+A \link{data.frame} (returned visibly) with one row per grouping level and \code{4 + n} columns, where
+\code{n} is the number of grouping variables supplied: \if{html}{\out{<br>}}
 \itemize{
-\item "TNY" -> a "Tiny" R Function (less than 28 lines of code);
-\item "SML" -> a "Small" R Function (between 28 & 280 lines of code);
-\item "MED" -> a "Medium" R Function (between 280 & 2800 lines of code);
-\item "LRG" -> a "Large" R Function (between 2800 & 28000 lines of code);
-\item "MSV" -> a "Massive" R Function (greater than 28000 lines of code);
+\item the \code{vsGroupVars} columns themselves, in the order supplied; \if{html}{\out{<br>}}
+\item \code{n}, \code{Min}, \code{Max}, \code{Range}; \if{html}{\out{<br>}}
+\item \verb{Sum_<x>}, \verb{Mean_<x>}; \if{html}{\out{<br>}}
+\item \code{ModeValue}, \code{ModeFreq}, \code{ModePerc}, \code{Median}, \code{StdErr}, \code{StdDev}, \code{ConfInts}.
 }
+
+A one-variable request therefore returns 14 columns, a two-variable request 15 columns and a
+three-variable request 16 columns. Grouping levels that still carry an \code{NA} statistic after the
+calculations (e.g. a group with \code{n == 1}) are dropped from the returned table. \if{html}{\out{<br>}} \if{html}{\out{<br>}}
+
+When an input argument is invalid (e.g. \code{dfIN = NULL} or a \code{vsGroupVars} value that is not a
+column of \code{dfIN}) the function posts a red diagnostic to the R console (via
+\code{\link[=info.post.note]{info.post.note()}}) and returns \code{NULL} invisibly - it never calls \code{\link[base:stop]{base::stop()}}, so a
+bad call cannot corrupt the call stack.
 }
 \description{
-A \if{html}{\out{<tiny>}} Helper Function that classifies a custom R function on the basis
-of the size of code that defines that functions (i.e. on the basis of the
-number of lines of code that constitutes the function itself). This custom
-function was intended to mainly support the MFMR Suite of R Functions, but
-can be utilized as a standalone function in other R packages.
+A SEAFO Data Function that compiles a one-row-per-group \if{html}{\out{<descriptive statistics>}} table for a
+single continuous response variable. It is the \code{SEAFO} package implementation (i.e. a recode)
+of the legacy "Descriptive Stats Data Frame Creator" (\code{DSDFC}) script
+\code{rcf_stats.calc.mean.se.sd.ci()}, rewritten in the house code style of the
+\code{data_hcrs_calc.tac.via.v01.hcr()} Data Function. \if{html}{\out{<br>}} \if{html}{\out{<br>}}
+
+The response variable (\code{ssMeanVar}) is summarised either in total (i.e. a single grouping level)
+or within \strong{one, two or three} categorical grouping variables (\code{vsGroupVars}). For every
+group the function compiles the sample size (\code{n}), the minimum, maximum and range, the sum and
+the mean, the mode (with its frequency and percentage), the median, the standard deviation, the
+standard error of the mean and the confidence interval around the mean. \if{html}{\out{<br>}} \if{html}{\out{<br>}}
+
+The response variable cannot be a categorical or factor data type - it should be a continuous
+numeric data type (any non-numeric column is coerced with \code{\link[base:as.numeric]{base::as.numeric()}} before the
+statistics are calculated). \if{html}{\out{<br>}} \if{html}{\out{<br>}}
+}
+\details{
+\subsection{Statistics returned}{
+
+For each grouping level the function returns: \if{html}{\out{<br>}}
+\itemize{
+\item \code{n} - the sample size (number of rows in the group); \if{html}{\out{<br>}}
+\item \code{Min} / \code{Max} / \code{Range} - the smallest, largest and the difference between them; \if{html}{\out{<br>}}
+\item \verb{Sum_<x>} / \verb{Mean_<x>} - the total and the arithmetic mean, where \verb{<x>} is
+\code{ssMeanVarShort} (or \code{ssMeanVar} when no short name is supplied); \if{html}{\out{<br>}}
+\item \code{ModeValue} / \code{ModeFreq} / \code{ModePerc} - the most frequently observed value, the number of
+times it occurs and that count as a percentage of the group; \if{html}{\out{<br>}}
+\item \code{Median} - the central value of the group; \if{html}{\out{<br>}}
+\item \code{StdDev} / \code{StdErr} - the standard deviation and the standard error of the mean
+(i.e. \code{StdDev / sqrt(n)}); \if{html}{\out{<br>}}
+\item \code{ConfInts} - the confidence interval \strong{half-width} around the mean
+(i.e. \code{StdErr * qt(sdConfInt / 2 + 0.5, n - 1)}), not the lower and upper bounds.
+}
+
+All statistics are rounded to \code{siDeciPlaces} decimal places, in the same order as the legacy
+script (i.e. \code{StdErr} is computed from the \strong{rounded} \code{StdDev}, and \code{ConfInts} from the
+\strong{rounded} \code{StdErr}).
+}
+
+\subsection{The mode}{
+
+The mode is derived from a frequency table of the observed values. Ties in frequency are
+resolved by a \emph{stable} sort (ascending value, then descending frequency), so a tie always
+resolves to the \strong{smallest} of the tied values. NB: for a truly continuous response variable
+every value may occur once, in which case the "mode" degenerates to the smallest value in the
+group. (This is the \code{ModeFreq} behaviour that the legacy script still listed as
+\emph{work-in-progress}.)
+}
+
+\subsection{Missing & blank values}{
+
+When \code{sbRemNA = TRUE} the function first drops every row that carries a blank (\code{""}) character
+value and then every row that carries an \code{NA} anywhere (i.e. a complete-case filter over the
+\emph{whole} data frame, not only over the response variable). Groups whose statistics are still
+\code{NA} afterwards - most commonly a group with \code{n == 1}, whose standard deviation is undefined -
+are dropped from the returned table by a final \code{\link[stats:na.omit]{stats::na.omit()}}.
+}
+
+\subsection{Sorting}{
+
+When \code{sbSortData = TRUE} the input data is sorted on \code{vsGroupVars} (variable 1 first, then 2,
+then 3) before the groups are compiled. The data type of each grouping variable is selected
+with \code{viSortTypeGroupVars}, whose integers are pointers into the internal list of sorting types
+\code{c("NUMERIC", "STRING", "MONTH", "DATE", "TIME", "DATE_TIME")}. An index that is missing, \code{NA}
+or outside the \verb{1..6} range falls back to the default type (i.e. \code{"NUMERIC"}). The \code{"MONTH"}
+type accepts full month names (i.e. \code{"January"}) as well as their three-letter abbreviations
+(i.e. \code{"Jan"}) and sorts them chronologically rather than alphabetically.
+}
+
+\subsection{Row order}{
+
+The returned table is ordered \emph{grouping-variable-1 major} (i.e. variable 1 first, then 2, then
+3), each variable in the order in which its values are first encountered in the (optionally
+sorted) input data.
+}
+
+\subsection{Legacy corrections}{
+
+This recode corrects four defects of the 2021 script: (1) the sorting type of grouping
+variables 2 and 3 is now resolved from its \emph{own} \code{viSortTypeGroupVars} element (the legacy
+code re-used element 1); (2) the three-variable branch now sub-sets the correct parent frame
+(the legacy code sub-setted \code{dfIN} instead of \code{dfLvlVar1}); (3) a missing or \code{NA} sorting-type
+index no longer raises an \verb{if (NA)} error; and (4) the grouping columns keep their original
+R data type (the legacy pre-allocated placeholder data frame turned them all into \code{character}).
+}
 }
 \examples{
-### Classify your Custom R Function as follows:
-require(SEAFO)   ### -> Ensures the "SEAFO" library is installed & loaded
+\dontrun{
+### ONE grouping variable: the README demonstration CPUE data ...
+library(SEAFO)   # <- Loads the `SEAFO` library (if <already> installed locally).
 
-"myCustFuncR" <- function() {   ### <- Set this Code Editor Line Number "CELN"
-                                ###    as the "siStartCELN" argument value !!!
+dfCPUE <- utils::read.csv("data/dfSEAFO_GPS_CPUE.csv", check.names = FALSE)
 
-   # Define your custom function code logic here !!!
+coStats <- SEAFO::data_stats_calc.mean.stats(
+  dfIN           = dfCPUE,
+  ssMeanVar      = "Total Catch Weight kg",
+  ssMeanVarShort = "Catch",
+  vsGroupVars    = "Year",
+  sbRemNA        = TRUE,
+  sdConfInt      = 0.95,
+  siDeciPlaces   = 2L
+)
+coStats   # <- One row per fishing year ===
 
-   # Classify your custom function ...
-   ssFuncType <- SEAFO::code.classify.func(1L, 14L)
-   base::cat(
-    base::paste0(
-      " => My Custom R Function Class == ", ssFuncType, " !!!\n"
-    )
-   )
 
-}   ### <- Set this Code Editor Line Number "CELN" as the "siStopCELN" arg value !!!
+### TWO grouping variables, sorted NUMERIC (1) then MONTH (3) ...
+coStats2 <- SEAFO::data_stats_calc.mean.stats(
+  dfIN                = dfCPUE,
+  ssMeanVar           = "Total Catch Number",
+  ssMeanVarShort      = "Num",
+  vsGroupVars         = c("Year", "species_code"),
+  sbSortData          = TRUE,
+  viSortTypeGroupVars = c(1, 2)
+)
+coStats2
+
+
+### THREE grouping variables (the maximum allowed) ...
+coStats3 <- SEAFO::data_stats_calc.mean.stats(
+  dfIN        = dfCPUE,
+  ssMeanVar   = "Total Catch Weight kg",
+  vsGroupVars = c("Year", "species_code", "gear_id_fk")
+)
+coStats3
+}
 
 
 }
-\concept{SEAFO DATA Functions}
+\seealso{
+Other DATA Functions (\code{SEAFO}):
+\code{\link[=data_hcrs_calc.tac.via.v01.hcr]{data_hcrs_calc.tac.via.v01.hcr()}}
+}
+\concept{DATA Functions (\code{SEAFO})}
