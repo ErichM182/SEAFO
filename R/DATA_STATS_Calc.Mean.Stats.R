@@ -15,8 +15,9 @@
 #' or within **one, two or three** categorical grouping variables (`vsGroupVars`). For every
 #' group the function compiles the sample size (`n`), the minimum, maximum and range, the sum and
 #' the mean, the mode (with its frequency and percentage), the median, the standard deviation, the
-#' standard error of the mean and the confidence interval around the mean. A final `SampleFlag`
-#' column records any group whose sample size is too small for a dependable confidence interval.
+#' standard error of the mean and the confidence interval around the mean. A final `DescFlag`
+#' column records every diagnostic raised for a group (e.g. an undefined confidence interval, or
+#' a mode that had to fall back to the smallest observed value).
 #' <br> <br>
 #'
 #' The response variable cannot be a categorical or factor data type - it should be a continuous
@@ -38,8 +39,8 @@
 #'   (i.e. `StdDev / sqrt(n)`); <br>
 #' - `ConfInts` - the confidence interval **half-width** around the mean
 #'   (i.e. `StdErr * qt(sdConfInt / 2 + 0.5, n - 1)`), not the lower and upper bounds; <br>
-#' - `SampleFlag` - a text flag that is `""` for an adequate sample, or a short `"LOW (n = ...)"`
-#'   diagnostic when the group holds too few rows (see *Limited sample size* below).
+#' - `DescFlag` - a text flag that is `""` when no diagnostic was raised, or a `"; "`-separated
+#'   list of the diagnostics detected for that group (see *Diagnostics* below).
 #'
 #' All statistics are rounded to `siDeciPlaces` decimal places, in the same order as the legacy
 #' script (i.e. `StdErr` is computed from the **rounded** `StdDev`, and `ConfInts` from the
@@ -50,7 +51,10 @@
 #' resolved by a *stable* sort (ascending value, then descending frequency), so a tie always
 #' resolves to the **smallest** of the tied values. NB: for a truly continuous response variable
 #' every value may occur once, in which case the "mode" degenerates to the smallest value in the
-#' group. (This is the `ModeFreq` behaviour that the legacy script still listed as
+#' group. Both of those fall-back situations are recorded in `DescFlag` (i.e.
+#' `"Mode NOT FOUND - Defaulted to MIN VALUE"` when no value repeats, and
+#' `"Mode TIED (k values) - Defaulted to MIN VALUE"` when `k > 1` values share the peak
+#' frequency). (This is the `ModeFreq` behaviour that the legacy script still listed as
 #' *work-in-progress*.)
 #'
 #' ### Missing values
@@ -61,26 +65,42 @@
 #' When `sbRemNA = FALSE` the rows are kept as they are, and any `NA` in the response variable
 #' propagates into that group's statistics.
 #'
-#' ### Limited sample size
-#' A standard deviation needs at least two observations, so a group with `n == 1` cannot produce a
-#' standard deviation, a standard error or a confidence interval. Rather than silently dropping
-#' such a group (and rather than letting [stats::qt()] emit a `NaN` warning for `df = 0`), the
-#' group is **retained** with `StdDev`, `StdErr` and `ConfInts` set to `NA`, and the `SampleFlag`
-#' column records why: <br>
-#' - `""` - an adequate sample (`n >= 3`); <br>
+#' ### Diagnostics
+#' Every issue detected while the descriptive statistics of a group are compiled is recorded in
+#' the `DescFlag` column. A clean group carries `""`; a group with more than one issue carries
+#' every diagnostic joined with `"; "`. The diagnostics are: <br>
+#' - `"Mode NOT FOUND - Defaulted to MIN VALUE"` - no value repeats, so the reported mode is
+#'   simply the smallest value; <br>
+#' - `"Mode TIED (k values) - Defaulted to MIN VALUE"` - `k` values share the peak frequency and
+#'   the tie was resolved to the smallest of them; <br>
 #' - `"LOW (n = 2): very wide CI"` - the interval is technically defined, but `t(df = 1)` inflates
 #'   it roughly eightfold; <br>
-#' - `"LOW (n = 1): SD/SE/CI undefined"` - the deviation statistics cannot be calculated; <br>
+#' - `"LOW (n = 1): SD/SE/CI undefined"` - a single observation cannot produce a standard
+#'   deviation, so `StdDev`, `StdErr` and `ConfInts` are `NA` (the group is still returned); <br>
 #' - `"NO DATA (response all NA)"` - the group holds rows but not a single usable response value.
 #'
+#' The diagnostics are produced defensively: a group with `n == 1` never calls [stats::qt()] with
+#' `df = 0`, so no `NaN` warning is emitted; the group is reported with `NA` deviation statistics
+#' and its `DescFlag` diagnostic instead.
+#'
 #' ### Sorting
-#' When `sbSortData = TRUE` the input data is sorted on `vsGroupVars` (variable 1 first, then 2,
-#' then 3) before the groups are compiled. The data type of each grouping variable is selected
-#' with `viSortTypeGroupVars`, whose integers are pointers into the internal list of sorting types
-#' `c("NUMERIC", "STRING", "MONTH", "DATE", "TIME", "DATE_TIME")`. An index that is missing, `NA`
-#' or outside the `1..6` range falls back to the default type (i.e. `"NUMERIC"`). The `"MONTH"`
-#' type accepts full month names (i.e. `"January"`) as well as their three-letter abbreviations
-#' (i.e. `"Jan"`) and sorts them chronologically rather than alphabetically.
+#' When `sbSortData = TRUE` the records are ordered by the grouping variables **from left to
+#' right** - i.e. `vsGroupVars[1]` is the primary key, `vsGroupVars[2]` the secondary key and
+#' `vsGroupVars[3]` the tertiary key. Each variable is sorted **on the basis of its declared data
+#' type**, taken positionally from `viSortTypeGroupVars`: <br>
+#' - `"NUMERIC"` (1) - coerced with [base::as.numeric()], so numeric-looking text such as
+#'   `"10"` and `"2"` sorts as `2` then `10`; <br>
+#' - `"STRING"` (2) - plain alphabetical text; <br>
+#' - `"MONTH"` (3) - full month names (`"March"`) or three-letter abbreviations (`"Mar"`), sorted
+#'   chronologically (January first) rather than alphabetically; <br>
+#' - `"DATE"` (4) - parsed to a calendar date (ISO `2020-01-31`, `31/01/2020`, `31-01-2020`,
+#'   `31.01.2020`, `2020/01/31` and `20200131` are recognised); <br>
+#' - `"TIME"` (5) - parsed to a time of day (`"14:30"`, `"14:30:15"`); <br>
+#' - `"DATE_TIME"` (6) - parsed to a date-time (`"2020-01-31 14:30:00"`, `"31/01/2020 14:30"`).
+#'
+#' An index that is missing, `NA` or outside the `1..6` range falls back to `"NUMERIC"`. Whenever
+#' a value cannot be parsed under its declared type, the original column is used as text instead,
+#' so sorting always succeeds and never raises an `if (NA)` error.
 #'
 #' ### Row order
 #' The returned table is ordered *grouping-variable-1 major* (i.e. variable 1 first, then 2, then
@@ -127,11 +147,14 @@
 #'                   the grouping variables before the statistics are calculated (default:
 #'                   `FALSE`).
 #' @param viSortTypeGroupVars ([integer]) an Integer (i.e. [integer] [vector]) value that
-#'                            specifies the data type of each grouping variable for sorting
-#'                            purposes. The integers are pointers into the internal
+#'                            specifies the data type of **each grouping variable**, positionally
+#'                            (i.e. element `1` describes `vsGroupVars[1]`, element `2` describes
+#'                            `vsGroupVars[2]` and so on). The integers are pointers into the
 #'                            `c("NUMERIC", "STRING", "MONTH", "DATE", "TIME", "DATE_TIME")` list
-#'                            (i.e. `1` == `"NUMERIC"`, `3` == `"MONTH"`), one pointer per grouping
-#'                            variable (default: `c(1, 1, 1)`).
+#'                            (i.e. `1` == `"NUMERIC"`, `3` == `"MONTH"`). Sorting always proceeds
+#'                            from left to right: the first variable is the primary key, the
+#'                            second the secondary key, the third the tertiary key (default:
+#'                            `c(1, 1, 1)`).
 #' @param ... Fall-through (i.e. "DotsArgs") arguments passed on to the internal `SEAFO` helpers.
 #'            The most useful of these is `sbRunSelfID`, which switches the Function Self-ID
 #'            console tracing on or off.
@@ -144,12 +167,13 @@
 #' - `n`, `Min`, `Max`, `Range`; <br>
 #' - `Sum_<x>`, `Mean_<x>`; <br>
 #' - `ModeValue`, `ModeFreq`, `ModePerc`, `Median`, `StdErr`, `StdDev`, `ConfInts`; <br>
-#' - `SampleFlag` - a text flag marking a limited sample size (`""` when the sample is adequate).
+#' - `DescFlag` - a text flag listing every diagnostic raised for the group (`""` when clean).
 #'
 #' A one-variable request therefore returns 15 columns, a two-variable request 16 columns and a
 #' three-variable request 17 columns. Every grouping level is retained: a group whose sample size
-#' is too small for a confidence interval (e.g. `n == 1`) is returned with `NA` deviation
-#' statistics and a `SampleFlag` diagnostic rather than being dropped. <br> <br>
+#' is too small for a confidence interval (e.g. `n == 1`), or whose mode had to fall back to the
+#' smallest value, is returned with the relevant statistics and a `DescFlag` diagnostic rather
+#' than being dropped. <br> <br>
 #'
 #' When an input argument is invalid (e.g. `dfIN = NULL` or a `vsGroupVars` value that is not a
 #' column of `dfIN`) the function posts a red diagnostic to the R console (via
@@ -215,9 +239,9 @@
     RCT_TAG_FUNC_ID_121_    <- "data_stats_calc.mean.stats";      # <- Function ID - 1:1 (121) !!!
     RCT_TAG_FUNC_ID_LONG_   <- "SEAFO::DATA_STATS_Calc.Mean.Stats";   # <- Func-ID - LONG !!!
 
-    RCT_INT_CELN_START_ <- 203L;   # <- The Code Editor Line Number (CELN) at which the function
+    RCT_INT_CELN_START_ <- 227L;   # <- The Code Editor Line Number (CELN) at which the function
                                    #    OPENING <normal> brace/bracket "(" is located !!!
-    RCT_INT_CELN_STOP_  <- 702L;   # <- The Code Editor Line Number (CELN) at which the function
+    RCT_INT_CELN_STOP_  <- 802L;   # <- The Code Editor Line Number (CELN) at which the function
                                    #    CLOSING <curly> brace/bracket "}" is located !!!
 
 
@@ -284,6 +308,9 @@
     rasBaseAsCHARACTER      <- base::as.character;
     rasBaseIsCHARACTER      <- base::is.character;
     rasBaseIsDATAFRAME      <- base::is.data.frame;
+    rasBaseAsDATE           <- base::as.Date;
+    rasBaseSTRPTIME         <- base::strptime;
+    rasBaseSuppressWARNINGS <- base::suppressWarnings;
 
     rasStatsSD              <- stats::sd;
     rasStatsQT              <- stats::qt;
@@ -325,6 +352,60 @@
       rasBaseRETURN(rasBaseMATCH(vsMonths_, base::month.name));
     }
 
+    rcf_parse.first <- function(vsValues=NULL, vssFormats=NULL) {
+      ###  Parse a text vector against several date-time formats and keep the FIRST success per
+      ###  value (base::strptime honours only ONE format per call, hence the explicit loop) !!!
+      vnOUT_ <- rasBaseREP(NA_real_, rasBaseLENGTH(vsValues));
+      for (ssFMT_ in vssFormats) {
+        vnTRY_   <- rasBaseAsNUMERIC(rasBaseSTRPTIME(vsValues, format = ssFMT_, tz = "UTC"));
+        vbiFILL_ <- rasBaseIsNA(vnOUT_) & !rasBaseIsNA(vnTRY_);
+        vnOUT_[vbiFILL_] <- vnTRY_[vbiFILL_];
+      }
+      rasBaseRETURN(vnOUT_);
+    }
+
+    rcf_get.sort.key <- function(voCol=NULL, ssSortType=NULL) {
+      ###  Build the SORT KEY of one grouping variable from its DECLARED data type. The key is
+      ###  returned in a form that `base::order()` sorts directly (numeric for NUMERIC, MONTH,
+      ###  DATE, TIME & DATE_TIME; text for STRING). If the declared type cannot be parsed at
+      ###  all, the ORIGINAL column is returned as text so that sorting still succeeds !!!
+      if (ssSortType == RCT_SORT_TYPES_[2L]) {                   # <- "STRING" (plain text) !!!
+        rasBaseRETURN(rasBaseAsCHARACTER(voCol));
+      }
+      if (ssSortType == RCT_SORT_TYPES_[3L]) {                   # <- "MONTH" (chronological) !!!
+        vnKEY_ <- rcf_get.month.number(voCol);
+      } else if (ssSortType == RCT_SORT_TYPES_[4L]) {            # <- "DATE" (days) !!!
+        vnKEY_ <- rasBaseSuppressWARNINGS(rasBaseAsNUMERIC(
+          rasBaseAsDATE(
+            rasBaseAsCHARACTER(voCol), optional = TRUE,
+            tryFormats = rasBaseC(
+              "%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y",
+              "%d.%m.%Y", "%Y/%m/%d", "%Y%m%d"
+            )
+          )
+        ));
+      } else if (ssSortType == RCT_SORT_TYPES_[5L]) {            # <- "TIME" (seconds) !!!
+        vnKEY_ <- rcf_parse.first(
+          vsValues = rasBasePASTE0("1970-01-01 ", rasBaseAsCHARACTER(voCol)),
+          vssFormats = rasBaseC("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d %H")
+        );
+      } else if (ssSortType == RCT_SORT_TYPES_[6L]) {            # <- "DATE_TIME" (seconds) !!!
+        vnKEY_ <- rcf_parse.first(
+          vsValues = rasBaseAsCHARACTER(voCol),
+          vssFormats = rasBaseC(
+            "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%d/%m/%Y %H:%M:%S",
+            "%d/%m/%Y %H:%M", "%Y/%m/%d %H:%M:%S"
+          )
+        );
+      } else {                                                   # <- "NUMERIC" (the DEFAULT) !!!
+        vnKEY_ <- rasBaseSuppressWARNINGS(rasBaseAsNUMERIC(rasBaseAsCHARACTER(voCol)));
+      }
+      if (rasBaseANY(!rasBaseIsNA(vnKEY_))) {
+        rasBaseRETURN(vnKEY_);
+      }
+      rasBaseRETURN(rasBaseAsCHARACTER(voCol));   # <- Unparseable -> sort as plain text !!!
+    }
+
     rcf_is.group.row <- function(voCol=NULL, voVal=NULL) {
       ###  TRUE for every element of `voCol` that matches the single grouping value `voVal`
       ###  (i.e. `NA` values are matched to `NA` values) !!!
@@ -335,11 +416,15 @@
     }
 
     rcf_calc.mode <- function(voVarY=NULL) {
-      ###  Compile the mode (i.e. the most frequent value), its frequency & its percentage !!!
+      ###  Compile the mode (i.e. the most frequent value), its frequency, its percentage and a
+      ###  <diagnostic> flag that records whether the mode had to fall back to the MINIMUM !!!
       coTBL_   <- rasBaseTABLE(voVarY);
       if (rasBaseLENGTH(coTBL_) == 0L) {   # <- No usable (non-NA) value in this group !!!
         rasBaseRETURN(
-          rasBaseLIST("MODE_VALUE" = NA_real_, "MODE_FREQ" = NA_real_, "MODE_PERC" = NA_real_)
+          rasBaseLIST(
+            "MODE_VALUE" = NA_real_, "MODE_FREQ" = NA_real_,
+            "MODE_PERC" = NA_real_, "MODE_FLAG" = ""
+          )
         );
       }
       vnVALS_  <- rasBaseAsNUMERIC(rasBaseNAMES(coTBL_));
@@ -352,11 +437,21 @@
       vnFREQS_  <- vnFREQS_[voiORDER_];
       vnPERCS_  <- vnPERCS_[voiORDER_];
       voiORDER_ <- rasBaseORDER(vnFREQS_, decreasing = TRUE, method = "radix");
+      ###  Record whether the reported mode is a <fall-back> (i.e. no repeat or a frequency tie) !!!
+      snMAXFREQ_ <- rasBaseMAX(vnFREQS_);
+      siNTIED_   <- rasBaseSUM(vnFREQS_ == snMAXFREQ_);
+      ssFLAG_    <- "";
+      if (snMAXFREQ_ == 1 && rasBaseLENGTH(vnFREQS_) > 1L) {
+        ssFLAG_ <- "Mode NOT FOUND - Defaulted to MIN VALUE";
+      } else if (siNTIED_ > 1L) {
+        ssFLAG_ <- rasBasePASTE0("Mode TIED (", siNTIED_, " values) - Defaulted to MIN VALUE");
+      }
       rasBaseRETURN(
         rasBaseLIST(
           "MODE_VALUE" = vnVALS_[voiORDER_[1L]],
           "MODE_FREQ"  = vnFREQS_[voiORDER_[1L]],
-          "MODE_PERC"  = vnPERCS_[voiORDER_[1L]]
+          "MODE_PERC"  = vnPERCS_[voiORDER_[1L]],
+          "MODE_FLAG"  = ssFLAG_
         )
       );
     }
@@ -382,7 +477,7 @@
       }
       coMODE_   <- rcf_calc.mode(vnVals_);
       rasBaseRETURN(
-        rasBaseC(
+        rasBaseLIST(
           "N"         = siN_,
           "MIN"       = rasBaseROUND(rasBaseMIN(vnVals_), siDeciPlaces),
           "MAX"       = rasBaseROUND(rasBaseMAX(vnVals_), siDeciPlaces),
@@ -395,7 +490,8 @@
           "MEDIAN"    = rasBaseROUND(rasStatsMEDIAN(vnVals_), siDeciPlaces),
           "STDERR"    = snSTDERR_,
           "STDEV"     = snSTDEV_,
-          "CONFINT"   = snCONFNT_
+          "CONFINT"   = snCONFNT_,
+          "MODE_FLAG" = coMODE_[["MODE_FLAG"]]
         )
       );
     }
@@ -546,11 +642,12 @@
       ####   5.3.3 - Sort the input data set on the grouping variables (if requested) !!!
       if (sbSortData_) {
         dfSortKEYS_ <- dfIN_[, vsGroupVars_, drop = FALSE];
-        for (ssVarGROUP_ in vsGroupVars_) {
-          siIdxVAR_ <- rasBaseMATCH(ssVarGROUP_, vsGroupVars_);
-          if (vssSortTYPES_[siIdxVAR_] == RCT_SORT_TYPES_[3L]) {   # <- NB: "MONTH" type !!!
-            dfSortKEYS_[[ssVarGROUP_]] <- rcf_get.month.number(dfIN_[[ssVarGROUP_]]);
-          }
+        ###  NB: sort LEFT to RIGHT (variable 1 = primary key) - each column is replaced by the
+        ###      <sort key> of its DECLARED data type (see `rcf_get.sort.key`) !!!
+        for (siIdxVAR_ in rasBaseSEQLEN(rasBaseLENGTH(vsGroupVars_))) {
+          dfSortKEYS_[[siIdxVAR_]] <- rcf_get.sort.key(
+            voCol = dfIN_[[vsGroupVars_[siIdxVAR_]]], ssSortType = vssSortTYPES_[siIdxVAR_]
+          );
         }
         dfIN_ <- dfIN_[rasBaseDoCALL(rasBaseORDER, dfSortKEYS_), , drop = FALSE];
         rasSeafoPostNOTE(
@@ -597,7 +694,7 @@
       for (ssVarCOL_ in vssColsALL_[-1L]) {
         dfStatsOUT_[[ssVarCOL_]] <- rasBaseREP(NA_real_, siNGROUPS_);
       }
-      dfStatsOUT_[["SampleFlag"]] <- rasBaseREP("", siNGROUPS_);   # <- Low-n indicator !!!
+      dfStatsOUT_[["DescFlag"]] <- rasBaseREP("", siNGROUPS_);   # <- Diagnostics indicator !!!
 
       ####   5.3.6 - Calculate the descriptive statistics for every grouping level !!!
       for (siRow_ in rasBaseSEQLEN(siNGROUPS_)) {
@@ -630,17 +727,20 @@
           snConfInt = sdConfInt_, siDeciPlaces = siDeciPlaces_
         );
 
-        ###  Flag any group whose sample size is too small for a dependable interval !!!
+        ###  Compile EVERY diagnostic raised for this group (joined with "; " into `DescFlag`) !!!
         siN_       <- rasBaseNROW(dfSUBSET_);
         sbHasDATA_ <- rasBaseANY(!rasBaseIsNA(dfSUBSET_[[ssVarY_]]));
-        ssFlag_    <- "";
-        if (!sbHasDATA_) {
-          ssFlag_ <- "NO DATA (response all NA)";
-        } else if (siN_ == 1L) {
-          ssFlag_ <- "LOW (n = 1): SD/SE/CI undefined";
+        vssFLAGS_  <- rasBaseC(coSTATS_[["MODE_FLAG"]]);
+        if (siN_ == 1L) {
+          vssFLAGS_ <- rasBaseC(vssFLAGS_, "LOW (n = 1): SD/SE/CI undefined");
         } else if (siN_ == 2L) {
-          ssFlag_ <- "LOW (n = 2): very wide CI";
+          vssFLAGS_ <- rasBaseC(vssFLAGS_, "LOW (n = 2): very wide CI");
         }
+        if (!sbHasDATA_) {   # <- A group with no usable response value overrides all others !!!
+          vssFLAGS_ <- "NO DATA (response all NA)";
+        }
+        vssFLAGS_ <- vssFLAGS_[vssFLAGS_ != ""];          # <- Drop the <no issue> placeholder !!!
+        ssFlag_   <- rasBasePASTE0(vssFLAGS_, collapse = "; ");
 
         ###  Populate the <pre-allocated> output data frame columns !!!
         dfStatsOUT_[siRow_, "n"]                <- siN_;
@@ -656,12 +756,12 @@
         dfStatsOUT_[siRow_, "StdErr"]           <- coSTATS_[["STDERR"]];
         dfStatsOUT_[siRow_, "StdDev"]           <- coSTATS_[["STDEV"]];
         dfStatsOUT_[siRow_, "ConfInts"]         <- coSTATS_[["CONFINT"]];
-        dfStatsOUT_[siRow_, "SampleFlag"]       <- ssFlag_;
+        dfStatsOUT_[siRow_, "DescFlag"]         <- ssFlag_;
 
       }
 
       ####   5.3.7 - Post the <completed> results note !!!
-      siFLAGGED_ <- rasBaseSUM(dfStatsOUT_[["SampleFlag"]] != "");
+      siFLAGGED_ <- rasBaseSUM(dfStatsOUT_[["DescFlag"]] != "");
       rasSeafoPostNOTE(
         siCallCELN = rasSeafoGetCELN(
           ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
@@ -671,7 +771,7 @@
           "COMPLETED: ", rasBaseNROW(dfStatsOUT_), " row(s) x ",
           rasBaseNCOL(dfStatsOUT_), " column(s) | ", rasBaseLENGTH(vsGroupVars_),
           " grouping variable(s) | confidence level = ", sdConfInt_ * 100,
-          "% | limited samples = ", siFLAGGED_
+          "% | flagged rows = ", siFLAGGED_
         ), ...
       );
 

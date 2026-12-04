@@ -7,10 +7,10 @@
 -> LAST CODE PUSH (Code-Check and/or Code-Commit) INFORMATION (NB Stats) ...
 > R-Library (Project ID): `SEAFO` 
 > Code Push TYPE  ==>  DEVELOPMENT (act-dev) Release
-> Code Push TIME  ==>  04 Dec 2026 @ 11:19:31.981 CAT
+> Code Push TIME  ==>  04 Dec 2026 @ 12:15:30.668 CAT
 > Code Push PRODUCTION VERSION #  ==>  0.0.7     (prod-release)
-> Code Push ACTIVE-DEV VERSION #  ==>  0.0.7.89  (devs-release)
-> Code Base FINGERPRINT  ==>  63928a7bf510cb4813774486b0ef48bb   (md5: pkg assets + docs assets)
+> Code Push ACTIVE-DEV VERSION #  ==>  0.0.7.91  (devs-release)
+> Code Base FINGERPRINT  ==>  cc7baba3275a27ca946f8031436b80e8   (md5: pkg assets + docs assets)
 
 
 
@@ -27,7 +27,7 @@
 
 
 -> LAST CHANGES: The last updated files from the `SEAFO` R-Library Project [ n: 7 ] ...
-> 2026.12.04 @ 11:07:28  ==>  SEAFO::DATA_STATS_Calc.Mean.Stats.R
+> 2026.12.04 @ 12:11:21  ==>  SEAFO::DATA_STATS_Calc.Mean.Stats.R
 > 2026.12.04 @ 08:13:48  ==>  SEAFO::DATA_HCRs_Calc.TAC.Via.V01.HCR.R
 > 2026.12.01 @ 18:06:17  ==>  SEAFO::RENV_UNITS.R
 > 2026.11.29 @ 18:02:53  ==>  SEAFO::CODE.Tiny.Helpers.EXPORTED.R

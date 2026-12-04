@@ -55,11 +55,14 @@ the grouping variables before the statistics are calculated (default:
 \code{FALSE}).}
 
 \item{viSortTypeGroupVars}{(\link{integer}) an Integer (i.e. \link{integer} \link{vector}) value that
-specifies the data type of each grouping variable for sorting
-purposes. The integers are pointers into the internal
+specifies the data type of \strong{each grouping variable}, positionally
+(i.e. element \code{1} describes \code{vsGroupVars[1]}, element \code{2} describes
+\code{vsGroupVars[2]} and so on). The integers are pointers into the
 \code{c("NUMERIC", "STRING", "MONTH", "DATE", "TIME", "DATE_TIME")} list
-(i.e. \code{1} == \code{"NUMERIC"}, \code{3} == \code{"MONTH"}), one pointer per grouping
-variable (default: \code{c(1, 1, 1)}).}
+(i.e. \code{1} == \code{"NUMERIC"}, \code{3} == \code{"MONTH"}). Sorting always proceeds
+from left to right: the first variable is the primary key, the
+second the secondary key, the third the tertiary key (default:
+\code{c(1, 1, 1)}).}
 
 \item{...}{Fall-through (i.e. "DotsArgs") arguments passed on to the internal \code{SEAFO} helpers.
 The most useful of these is \code{sbRunSelfID}, which switches the Function Self-ID
@@ -73,13 +76,14 @@ A \link{data.frame} (returned visibly) with one row per grouping level and \code
 \item \code{n}, \code{Min}, \code{Max}, \code{Range}; \if{html}{\out{<br>}}
 \item \verb{Sum_<x>}, \verb{Mean_<x>}; \if{html}{\out{<br>}}
 \item \code{ModeValue}, \code{ModeFreq}, \code{ModePerc}, \code{Median}, \code{StdErr}, \code{StdDev}, \code{ConfInts}; \if{html}{\out{<br>}}
-\item \code{SampleFlag} - a text flag marking a limited sample size (\code{""} when the sample is adequate).
+\item \code{DescFlag} - a text flag listing every diagnostic raised for the group (\code{""} when clean).
 }
 
 A one-variable request therefore returns 15 columns, a two-variable request 16 columns and a
 three-variable request 17 columns. Every grouping level is retained: a group whose sample size
-is too small for a confidence interval (e.g. \code{n == 1}) is returned with \code{NA} deviation
-statistics and a \code{SampleFlag} diagnostic rather than being dropped. \if{html}{\out{<br>}} \if{html}{\out{<br>}}
+is too small for a confidence interval (e.g. \code{n == 1}), or whose mode had to fall back to the
+smallest value, is returned with the relevant statistics and a \code{DescFlag} diagnostic rather
+than being dropped. \if{html}{\out{<br>}} \if{html}{\out{<br>}}
 
 When an input argument is invalid (e.g. \code{dfIN = NULL} or a \code{vsGroupVars} value that is not a
 column of \code{dfIN}) the function posts a red diagnostic to the R console (via
@@ -97,8 +101,9 @@ The response variable (\code{ssVarY}) is summarised either in total (i.e. at sin
 or within \strong{one, two or three} categorical grouping variables (\code{vsGroupVars}). For every
 group the function compiles the sample size (\code{n}), the minimum, maximum and range, the sum and
 the mean, the mode (with its frequency and percentage), the median, the standard deviation, the
-standard error of the mean and the confidence interval around the mean. A final \code{SampleFlag}
-column records any group whose sample size is too small for a dependable confidence interval.
+standard error of the mean and the confidence interval around the mean. A final \code{DescFlag}
+column records every diagnostic raised for a group (e.g. an undefined confidence interval, or
+a mode that had to fall back to the smallest observed value).
 \if{html}{\out{<br>}} \if{html}{\out{<br>}}
 
 The response variable cannot be a categorical or factor data type - it should be a continuous
@@ -121,8 +126,8 @@ times it occurs and that count as a percentage of the group; \if{html}{\out{<br>
 (i.e. \code{StdDev / sqrt(n)}); \if{html}{\out{<br>}}
 \item \code{ConfInts} - the confidence interval \strong{half-width} around the mean
 (i.e. \code{StdErr * qt(sdConfInt / 2 + 0.5, n - 1)}), not the lower and upper bounds; \if{html}{\out{<br>}}
-\item \code{SampleFlag} - a text flag that is \code{""} for an adequate sample, or a short \code{"LOW (n = ...)"}
-diagnostic when the group holds too few rows (see \emph{Limited sample size} below).
+\item \code{DescFlag} - a text flag that is \code{""} when no diagnostic was raised, or a \code{"; "}-separated
+list of the diagnostics detected for that group (see \emph{Diagnostics} below).
 }
 
 All statistics are rounded to \code{siDeciPlaces} decimal places, in the same order as the legacy
@@ -136,7 +141,10 @@ The mode is derived from a frequency table of the observed values. Ties in frequ
 resolved by a \emph{stable} sort (ascending value, then descending frequency), so a tie always
 resolves to the \strong{smallest} of the tied values. NB: for a truly continuous response variable
 every value may occur once, in which case the "mode" degenerates to the smallest value in the
-group. (This is the \code{ModeFreq} behaviour that the legacy script still listed as
+group. Both of those fall-back situations are recorded in \code{DescFlag} (i.e.
+\code{"Mode NOT FOUND - Defaulted to MIN VALUE"} when no value repeats, and
+\code{"Mode TIED (k values) - Defaulted to MIN VALUE"} when \code{k > 1} values share the peak
+frequency). (This is the \code{ModeFreq} behaviour that the legacy script still listed as
 \emph{work-in-progress}.)
 }
 
@@ -150,31 +158,49 @@ When \code{sbRemNA = FALSE} the rows are kept as they are, and any \code{NA} in 
 propagates into that group's statistics.
 }
 
-\subsection{Limited sample size}{
+\subsection{Diagnostics}{
 
-A standard deviation needs at least two observations, so a group with \code{n == 1} cannot produce a
-standard deviation, a standard error or a confidence interval. Rather than silently dropping
-such a group (and rather than letting \code{\link[stats:qt]{stats::qt()}} emit a \code{NaN} warning for \code{df = 0}), the
-group is \strong{retained} with \code{StdDev}, \code{StdErr} and \code{ConfInts} set to \code{NA}, and the \code{SampleFlag}
-column records why: \if{html}{\out{<br>}}
+Every issue detected while the descriptive statistics of a group are compiled is recorded in
+the \code{DescFlag} column. A clean group carries \code{""}; a group with more than one issue carries
+every diagnostic joined with \code{"; "}. The diagnostics are: \if{html}{\out{<br>}}
 \itemize{
-\item \code{""} - an adequate sample (\code{n >= 3}); \if{html}{\out{<br>}}
+\item \code{"Mode NOT FOUND - Defaulted to MIN VALUE"} - no value repeats, so the reported mode is
+simply the smallest value; \if{html}{\out{<br>}}
+\item \code{"Mode TIED (k values) - Defaulted to MIN VALUE"} - \code{k} values share the peak frequency and
+the tie was resolved to the smallest of them; \if{html}{\out{<br>}}
 \item \code{"LOW (n = 2): very wide CI"} - the interval is technically defined, but \code{t(df = 1)} inflates
 it roughly eightfold; \if{html}{\out{<br>}}
-\item \code{"LOW (n = 1): SD/SE/CI undefined"} - the deviation statistics cannot be calculated; \if{html}{\out{<br>}}
+\item \code{"LOW (n = 1): SD/SE/CI undefined"} - a single observation cannot produce a standard
+deviation, so \code{StdDev}, \code{StdErr} and \code{ConfInts} are \code{NA} (the group is still returned); \if{html}{\out{<br>}}
 \item \code{"NO DATA (response all NA)"} - the group holds rows but not a single usable response value.
 }
+
+The diagnostics are produced defensively: a group with \code{n == 1} never calls \code{\link[stats:qt]{stats::qt()}} with
+\code{df = 0}, so no \code{NaN} warning is emitted; the group is reported with \code{NA} deviation statistics
+and its \code{DescFlag} diagnostic instead.
 }
 
 \subsection{Sorting}{
 
-When \code{sbSortData = TRUE} the input data is sorted on \code{vsGroupVars} (variable 1 first, then 2,
-then 3) before the groups are compiled. The data type of each grouping variable is selected
-with \code{viSortTypeGroupVars}, whose integers are pointers into the internal list of sorting types
-\code{c("NUMERIC", "STRING", "MONTH", "DATE", "TIME", "DATE_TIME")}. An index that is missing, \code{NA}
-or outside the \verb{1..6} range falls back to the default type (i.e. \code{"NUMERIC"}). The \code{"MONTH"}
-type accepts full month names (i.e. \code{"January"}) as well as their three-letter abbreviations
-(i.e. \code{"Jan"}) and sorts them chronologically rather than alphabetically.
+When \code{sbSortData = TRUE} the records are ordered by the grouping variables \strong{from left to
+right} - i.e. \code{vsGroupVars[1]} is the primary key, \code{vsGroupVars[2]} the secondary key and
+\code{vsGroupVars[3]} the tertiary key. Each variable is sorted \strong{on the basis of its declared data
+type}, taken positionally from \code{viSortTypeGroupVars}: \if{html}{\out{<br>}}
+\itemize{
+\item \code{"NUMERIC"} (1) - coerced with \code{\link[base:as.numeric]{base::as.numeric()}}, so numeric-looking text such as
+\code{"10"} and \code{"2"} sorts as \code{2} then \code{10}; \if{html}{\out{<br>}}
+\item \code{"STRING"} (2) - plain alphabetical text; \if{html}{\out{<br>}}
+\item \code{"MONTH"} (3) - full month names (\code{"March"}) or three-letter abbreviations (\code{"Mar"}), sorted
+chronologically (January first) rather than alphabetically; \if{html}{\out{<br>}}
+\item \code{"DATE"} (4) - parsed to a calendar date (ISO \code{2020-01-31}, \code{31/01/2020}, \code{31-01-2020},
+\verb{31.01.2020}, \code{2020/01/31} and \code{20200131} are recognised); \if{html}{\out{<br>}}
+\item \code{"TIME"} (5) - parsed to a time of day (\code{"14:30"}, \code{"14:30:15"}); \if{html}{\out{<br>}}
+\item \code{"DATE_TIME"} (6) - parsed to a date-time (\code{"2020-01-31 14:30:00"}, \code{"31/01/2020 14:30"}).
+}
+
+An index that is missing, \code{NA} or outside the \verb{1..6} range falls back to \code{"NUMERIC"}. Whenever
+a value cannot be parsed under its declared type, the original column is used as text instead,
+so sorting always succeeds and never raises an \verb{if (NA)} error.
 }
 
 \subsection{Row order}{
