@@ -6,8 +6,8 @@
 \usage{
 data_stats_calc.mean.stats(
   dfIN = NULL,
-  ssMeanVar = NULL,
-  ssMeanVarShort = NULL,
+  ssVarY = NULL,
+  ssVarYShort = NULL,
   vsGroupVars = NULL,
   sbRemNA = TRUE,
   sdConfInt = 0.95,
@@ -19,17 +19,18 @@ data_stats_calc.mean.stats(
 }
 \arguments{
 \item{dfIN}{(\link{data.frame}) a \link{data.frame} holding the data (i.e. the data set) to be summarised.
-It must contain the response variable named by \code{ssMeanVar} and every grouping
+It must contain the response variable named by \code{ssVarY} and every grouping
 variable named by \code{vsGroupVars} (default: \code{NULL}).}
 
-\item{ssMeanVar}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that specifies
+\item{ssVarY}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that specifies
 the name of the response variable (i.e. the column of \code{dfIN} that holds the
-continuous numeric variable to be summarised) (default: \code{NULL}).}
+continuous numeric variable for which the descriptive statistics are required)
+(default: \code{NULL}).}
 
-\item{ssMeanVarShort}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that
+\item{ssVarYShort}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that
 specifies a shortened (i.e. abbreviated) identifier for the response
 variable, used to build the \verb{Sum_<x>} and \verb{Mean_<x>} column names when
-\code{ssMeanVar} itself is too long (default: \code{NULL}, i.e. use \code{ssMeanVar}).}
+\code{ssVarY} itself is too long (default: \code{NULL}, i.e. use \code{ssVarY}).}
 
 \item{vsGroupVars}{(\link{character}) a Text (i.e. \link{character} \link{vector}) value that specifies the
 names of one, two or three grouping (i.e. predictor) variables of \code{dfIN} that
@@ -37,9 +38,10 @@ categorise the response variable. List them in their order of importance
 (e.g. \code{c("Year", "Month", "Site")}) and \strong{never use more than three}
 (default: \code{NULL}).}
 
-\item{sbRemNA}{(\link{logical}) a Boolean value that specifies whether rows carrying \code{NA} (or blank
-\code{""}) values should be removed from \code{dfIN} before the statistics are calculated
-(default: \code{TRUE}).}
+\item{sbRemNA}{(\link{logical}) a Boolean value that specifies whether rows whose response variable
+(\code{ssVarY}) value is \code{NA} (or blank \code{""} when that column is character) should be
+removed from \code{dfIN} before the statistics are calculated. No other column - and
+in particular no grouping variable - is screened (default: \code{TRUE}).}
 
 \item{sdConfInt}{(\link{numeric}) a Numeric value that specifies the confidence level of the
 interval around the mean, expressed as a decimal (i.e. \code{0.95} for a 95\%
@@ -64,18 +66,20 @@ The most useful of these is \code{sbRunSelfID}, which switches the Function Self
 console tracing on or off.}
 }
 \value{
-A \link{data.frame} (returned visibly) with one row per grouping level and \code{4 + n} columns, where
+A \link{data.frame} (returned visibly) with one row per grouping level and \code{14 + n} columns, where
 \code{n} is the number of grouping variables supplied: \if{html}{\out{<br>}}
 \itemize{
 \item the \code{vsGroupVars} columns themselves, in the order supplied; \if{html}{\out{<br>}}
 \item \code{n}, \code{Min}, \code{Max}, \code{Range}; \if{html}{\out{<br>}}
 \item \verb{Sum_<x>}, \verb{Mean_<x>}; \if{html}{\out{<br>}}
-\item \code{ModeValue}, \code{ModeFreq}, \code{ModePerc}, \code{Median}, \code{StdErr}, \code{StdDev}, \code{ConfInts}.
+\item \code{ModeValue}, \code{ModeFreq}, \code{ModePerc}, \code{Median}, \code{StdErr}, \code{StdDev}, \code{ConfInts}; \if{html}{\out{<br>}}
+\item \code{SampleFlag} - a text flag marking a limited sample size (\code{""} when the sample is adequate).
 }
 
-A one-variable request therefore returns 14 columns, a two-variable request 15 columns and a
-three-variable request 16 columns. Grouping levels that still carry an \code{NA} statistic after the
-calculations (e.g. a group with \code{n == 1}) are dropped from the returned table. \if{html}{\out{<br>}} \if{html}{\out{<br>}}
+A one-variable request therefore returns 15 columns, a two-variable request 16 columns and a
+three-variable request 17 columns. Every grouping level is retained: a group whose sample size
+is too small for a confidence interval (e.g. \code{n == 1}) is returned with \code{NA} deviation
+statistics and a \code{SampleFlag} diagnostic rather than being dropped. \if{html}{\out{<br>}} \if{html}{\out{<br>}}
 
 When an input argument is invalid (e.g. \code{dfIN = NULL} or a \code{vsGroupVars} value that is not a
 column of \code{dfIN}) the function posts a red diagnostic to the R console (via
@@ -89,11 +93,13 @@ of the legacy "Descriptive Stats Data Frame Creator" (\code{DSDFC}) script
 \code{rcf_stats.calc.mean.se.sd.ci()}, rewritten in the house code style of the
 \code{data_hcrs_calc.tac.via.v01.hcr()} Data Function. \if{html}{\out{<br>}} \if{html}{\out{<br>}}
 
-The response variable (\code{ssMeanVar}) is summarised either in total (i.e. a single grouping level)
+The response variable (\code{ssVarY}) is summarised either in total (i.e. at single grouping level)
 or within \strong{one, two or three} categorical grouping variables (\code{vsGroupVars}). For every
 group the function compiles the sample size (\code{n}), the minimum, maximum and range, the sum and
 the mean, the mode (with its frequency and percentage), the median, the standard deviation, the
-standard error of the mean and the confidence interval around the mean. \if{html}{\out{<br>}} \if{html}{\out{<br>}}
+standard error of the mean and the confidence interval around the mean. A final \code{SampleFlag}
+column records any group whose sample size is too small for a dependable confidence interval.
+\if{html}{\out{<br>}} \if{html}{\out{<br>}}
 
 The response variable cannot be a categorical or factor data type - it should be a continuous
 numeric data type (any non-numeric column is coerced with \code{\link[base:as.numeric]{base::as.numeric()}} before the
@@ -107,14 +113,16 @@ For each grouping level the function returns: \if{html}{\out{<br>}}
 \item \code{n} - the sample size (number of rows in the group); \if{html}{\out{<br>}}
 \item \code{Min} / \code{Max} / \code{Range} - the smallest, largest and the difference between them; \if{html}{\out{<br>}}
 \item \verb{Sum_<x>} / \verb{Mean_<x>} - the total and the arithmetic mean, where \verb{<x>} is
-\code{ssMeanVarShort} (or \code{ssMeanVar} when no short name is supplied); \if{html}{\out{<br>}}
+\code{ssVarYShort} (or \code{ssVarY} when no short name is supplied); \if{html}{\out{<br>}}
 \item \code{ModeValue} / \code{ModeFreq} / \code{ModePerc} - the most frequently observed value, the number of
 times it occurs and that count as a percentage of the group; \if{html}{\out{<br>}}
 \item \code{Median} - the central value of the group; \if{html}{\out{<br>}}
 \item \code{StdDev} / \code{StdErr} - the standard deviation and the standard error of the mean
 (i.e. \code{StdDev / sqrt(n)}); \if{html}{\out{<br>}}
 \item \code{ConfInts} - the confidence interval \strong{half-width} around the mean
-(i.e. \code{StdErr * qt(sdConfInt / 2 + 0.5, n - 1)}), not the lower and upper bounds.
+(i.e. \code{StdErr * qt(sdConfInt / 2 + 0.5, n - 1)}), not the lower and upper bounds; \if{html}{\out{<br>}}
+\item \code{SampleFlag} - a text flag that is \code{""} for an adequate sample, or a short \code{"LOW (n = ...)"}
+diagnostic when the group holds too few rows (see \emph{Limited sample size} below).
 }
 
 All statistics are rounded to \code{siDeciPlaces} decimal places, in the same order as the legacy
@@ -132,13 +140,30 @@ group. (This is the \code{ModeFreq} behaviour that the legacy script still liste
 \emph{work-in-progress}.)
 }
 
-\subsection{Missing & blank values}{
+\subsection{Missing values}{
 
-When \code{sbRemNA = TRUE} the function first drops every row that carries a blank (\code{""}) character
-value and then every row that carries an \code{NA} anywhere (i.e. a complete-case filter over the
-\emph{whole} data frame, not only over the response variable). Groups whose statistics are still
-\code{NA} afterwards - most commonly a group with \code{n == 1}, whose standard deviation is undefined -
-are dropped from the returned table by a final \code{\link[stats:na.omit]{stats::na.omit()}}.
+When \code{sbRemNA = TRUE} the function screens \strong{only the response variable}: every row whose
+\code{ssVarY} value is \code{NA} (or a blank \code{""} when that column is character) is removed before the
+statistics are calculated. No other column - and in particular none of the grouping variables -
+is screened, so an \code{NA} that appears under \code{vsGroupVars} simply forms its own grouping level.
+When \code{sbRemNA = FALSE} the rows are kept as they are, and any \code{NA} in the response variable
+propagates into that group's statistics.
+}
+
+\subsection{Limited sample size}{
+
+A standard deviation needs at least two observations, so a group with \code{n == 1} cannot produce a
+standard deviation, a standard error or a confidence interval. Rather than silently dropping
+such a group (and rather than letting \code{\link[stats:qt]{stats::qt()}} emit a \code{NaN} warning for \code{df = 0}), the
+group is \strong{retained} with \code{StdDev}, \code{StdErr} and \code{ConfInts} set to \code{NA}, and the \code{SampleFlag}
+column records why: \if{html}{\out{<br>}}
+\itemize{
+\item \code{""} - an adequate sample (\code{n >= 3}); \if{html}{\out{<br>}}
+\item \code{"LOW (n = 2): very wide CI"} - the interval is technically defined, but \code{t(df = 1)} inflates
+it roughly eightfold; \if{html}{\out{<br>}}
+\item \code{"LOW (n = 1): SD/SE/CI undefined"} - the deviation statistics cannot be calculated; \if{html}{\out{<br>}}
+\item \code{"NO DATA (response all NA)"} - the group holds rows but not a single usable response value.
+}
 }
 
 \subsection{Sorting}{
@@ -167,6 +192,8 @@ code re-used element 1); (2) the three-variable branch now sub-sets the correct 
 (the legacy code sub-setted \code{dfIN} instead of \code{dfLvlVar1}); (3) a missing or \code{NA} sorting-type
 index no longer raises an \verb{if (NA)} error; and (4) the grouping columns keep their original
 R data type (the legacy pre-allocated placeholder data frame turned them all into \code{character}).
+In addition - and by design - \code{NA} screening is restricted to the response variable, so a
+missing value in an unrelated column no longer removes a row from the statistics.
 }
 }
 \examples{
@@ -177,22 +204,22 @@ library(SEAFO)   # <- Loads the `SEAFO` library (if <already> installed locally)
 dfCPUE <- utils::read.csv("data/dfSEAFO_GPS_CPUE.csv", check.names = FALSE)
 
 coStats <- SEAFO::data_stats_calc.mean.stats(
-  dfIN           = dfCPUE,
-  ssMeanVar      = "Total Catch Weight kg",
-  ssMeanVarShort = "Catch",
-  vsGroupVars    = "Year",
-  sbRemNA        = TRUE,
-  sdConfInt      = 0.95,
-  siDeciPlaces   = 2L
+  dfIN         = dfCPUE,
+  ssVarY       = "Total Catch Weight kg",
+  ssVarYShort  = "Catch",
+  vsGroupVars  = "Year",
+  sbRemNA      = TRUE,
+  sdConfInt    = 0.95,
+  siDeciPlaces = 2L
 )
 coStats   # <- One row per fishing year ===
 
 
-### TWO grouping variables, sorted NUMERIC (1) then MONTH (3) ...
+### TWO grouping variables, sorted NUMERIC (1) then STRING (2) ...
 coStats2 <- SEAFO::data_stats_calc.mean.stats(
   dfIN                = dfCPUE,
-  ssMeanVar           = "Total Catch Number",
-  ssMeanVarShort      = "Num",
+  ssVarY              = "Total Catch Number",
+  ssVarYShort         = "Num",
   vsGroupVars         = c("Year", "species_code"),
   sbSortData          = TRUE,
   viSortTypeGroupVars = c(1, 2)
@@ -203,7 +230,7 @@ coStats2
 ### THREE grouping variables (the maximum allowed) ...
 coStats3 <- SEAFO::data_stats_calc.mean.stats(
   dfIN        = dfCPUE,
-  ssMeanVar   = "Total Catch Weight kg",
+  ssVarY      = "Total Catch Weight kg",
   vsGroupVars = c("Year", "species_code", "gear_id_fk")
 )
 coStats3

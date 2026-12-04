@@ -434,9 +434,15 @@ dfRawCPUE_ <- readxl::read_xlsx(
     "2026_SEAFO_SC_GER_Assessment", "Commercial_Catch_Data", "CPUE_GER_2005-2026.xlsx"
   ),
   sheet = "GER_CPUE_GPS_Data_R_FORMAT"
-); base::names(dfRawCPUE_); utils::str(dfRawCPUE_)
+); base::names(dfRawCPUE_); utils::str(dfRawCPUE_); base::summary(dfRawCPUE_)
+dfRawCPUE_[ dfRawCPUE_[["Set_Year"]] == 2010, c("Set_ID", "Vessel_ID","Set_Year", "Set_Tot_Catch_Kg")]
 
 ### ("Set_ID" %in% base::names(dfRawCPUE_))
+
+dfStatsCATCH_ <- SEAFO::data_stats_calc.mean.stats(
+  dfIN = dfRawCPUE_, ssVarY = "Set_Tot_Catch_Kg", ssVarYShort = "Catch_kg",
+  vsGroupVars = c("Set_Year", "Vessel_ID", "Set_Month"), sbSortData = TRUE
+)
 
 
 coResHRCv01_ <- SEAFO::data_hcrs_calc.tac.via.v01.hcr(

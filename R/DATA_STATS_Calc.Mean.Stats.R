@@ -11,11 +11,13 @@
 #' `rcf_stats.calc.mean.se.sd.ci()`, rewritten in the house code style of the
 #' `data_hcrs_calc.tac.via.v01.hcr()` Data Function. <br> <br>
 #'
-#' The response variable (`ssMeanVar`) is summarised either in total (i.e. a single grouping level)
+#' The response variable (`ssVarY`) is summarised either in total (i.e. at single grouping level)
 #' or within **one, two or three** categorical grouping variables (`vsGroupVars`). For every
 #' group the function compiles the sample size (`n`), the minimum, maximum and range, the sum and
 #' the mean, the mode (with its frequency and percentage), the median, the standard deviation, the
-#' standard error of the mean and the confidence interval around the mean. <br> <br>
+#' standard error of the mean and the confidence interval around the mean. A final `SampleFlag`
+#' column records any group whose sample size is too small for a dependable confidence interval.
+#' <br> <br>
 #'
 #' The response variable cannot be a categorical or factor data type - it should be a continuous
 #' numeric data type (any non-numeric column is coerced with [base::as.numeric()] before the
@@ -28,14 +30,16 @@
 #' - `n` - the sample size (number of rows in the group); <br>
 #' - `Min` / `Max` / `Range` - the smallest, largest and the difference between them; <br>
 #' - `Sum_<x>` / `Mean_<x>` - the total and the arithmetic mean, where `<x>` is
-#'   `ssMeanVarShort` (or `ssMeanVar` when no short name is supplied); <br>
+#'   `ssVarYShort` (or `ssVarY` when no short name is supplied); <br>
 #' - `ModeValue` / `ModeFreq` / `ModePerc` - the most frequently observed value, the number of
 #'   times it occurs and that count as a percentage of the group; <br>
 #' - `Median` - the central value of the group; <br>
 #' - `StdDev` / `StdErr` - the standard deviation and the standard error of the mean
 #'   (i.e. `StdDev / sqrt(n)`); <br>
 #' - `ConfInts` - the confidence interval **half-width** around the mean
-#'   (i.e. `StdErr * qt(sdConfInt / 2 + 0.5, n - 1)`), not the lower and upper bounds.
+#'   (i.e. `StdErr * qt(sdConfInt / 2 + 0.5, n - 1)`), not the lower and upper bounds; <br>
+#' - `SampleFlag` - a text flag that is `""` for an adequate sample, or a short `"LOW (n = ...)"`
+#'   diagnostic when the group holds too few rows (see *Limited sample size* below).
 #'
 #' All statistics are rounded to `siDeciPlaces` decimal places, in the same order as the legacy
 #' script (i.e. `StdErr` is computed from the **rounded** `StdDev`, and `ConfInts` from the
@@ -49,12 +53,25 @@
 #' group. (This is the `ModeFreq` behaviour that the legacy script still listed as
 #' *work-in-progress*.)
 #'
-#' ### Missing & blank values
-#' When `sbRemNA = TRUE` the function first drops every row that carries a blank (`""`) character
-#' value and then every row that carries an `NA` anywhere (i.e. a complete-case filter over the
-#' *whole* data frame, not only over the response variable). Groups whose statistics are still
-#' `NA` afterwards - most commonly a group with `n == 1`, whose standard deviation is undefined -
-#' are dropped from the returned table by a final [stats::na.omit()].
+#' ### Missing values
+#' When `sbRemNA = TRUE` the function screens **only the response variable**: every row whose
+#' `ssVarY` value is `NA` (or a blank `""` when that column is character) is removed before the
+#' statistics are calculated. No other column - and in particular none of the grouping variables -
+#' is screened, so an `NA` that appears under `vsGroupVars` simply forms its own grouping level.
+#' When `sbRemNA = FALSE` the rows are kept as they are, and any `NA` in the response variable
+#' propagates into that group's statistics.
+#'
+#' ### Limited sample size
+#' A standard deviation needs at least two observations, so a group with `n == 1` cannot produce a
+#' standard deviation, a standard error or a confidence interval. Rather than silently dropping
+#' such a group (and rather than letting [stats::qt()] emit a `NaN` warning for `df = 0`), the
+#' group is **retained** with `StdDev`, `StdErr` and `ConfInts` set to `NA`, and the `SampleFlag`
+#' column records why: <br>
+#' - `""` - an adequate sample (`n >= 3`); <br>
+#' - `"LOW (n = 2): very wide CI"` - the interval is technically defined, but `t(df = 1)` inflates
+#'   it roughly eightfold; <br>
+#' - `"LOW (n = 1): SD/SE/CI undefined"` - the deviation statistics cannot be calculated; <br>
+#' - `"NO DATA (response all NA)"` - the group holds rows but not a single usable response value.
 #'
 #' ### Sorting
 #' When `sbSortData = TRUE` the input data is sorted on `vsGroupVars` (variable 1 first, then 2,
@@ -77,26 +94,30 @@
 #' (the legacy code sub-setted `dfIN` instead of `dfLvlVar1`); (3) a missing or `NA` sorting-type
 #' index no longer raises an `if (NA)` error; and (4) the grouping columns keep their original
 #' R data type (the legacy pre-allocated placeholder data frame turned them all into `character`).
+#' In addition - and by design - `NA` screening is restricted to the response variable, so a
+#' missing value in an unrelated column no longer removes a row from the statistics.
 #'
 #'
 #' @param dfIN ([data.frame]) a [data.frame] holding the data (i.e. the data set) to be summarised.
-#'             It must contain the response variable named by `ssMeanVar` and every grouping
+#'             It must contain the response variable named by `ssVarY` and every grouping
 #'             variable named by `vsGroupVars` (default: `NULL`).
-#' @param ssMeanVar ([character]) a String or Text (i.e. [character] [vector]) value that specifies
-#'                  the name of the response variable (i.e. the column of `dfIN` that holds the
-#'                  continuous numeric variable to be summarised) (default: `NULL`).
-#' @param ssMeanVarShort ([character]) a String or Text (i.e. [character] [vector]) value that
-#'                       specifies a shortened (i.e. abbreviated) identifier for the response
-#'                       variable, used to build the `Sum_<x>` and `Mean_<x>` column names when
-#'                       `ssMeanVar` itself is too long (default: `NULL`, i.e. use `ssMeanVar`).
+#' @param ssVarY ([character]) a String or Text (i.e. [character] [vector]) value that specifies
+#'               the name of the response variable (i.e. the column of `dfIN` that holds the
+#'               continuous numeric variable for which the descriptive statistics are required)
+#'               (default: `NULL`).
+#' @param ssVarYShort ([character]) a String or Text (i.e. [character] [vector]) value that
+#'                    specifies a shortened (i.e. abbreviated) identifier for the response
+#'                    variable, used to build the `Sum_<x>` and `Mean_<x>` column names when
+#'                    `ssVarY` itself is too long (default: `NULL`, i.e. use `ssVarY`).
 #' @param vsGroupVars ([character]) a Text (i.e. [character] [vector]) value that specifies the
 #'                    names of one, two or three grouping (i.e. predictor) variables of `dfIN` that
 #'                    categorise the response variable. List them in their order of importance
 #'                    (e.g. `c("Year", "Month", "Site")`) and **never use more than three**
 #'                    (default: `NULL`).
-#' @param sbRemNA ([logical]) a Boolean value that specifies whether rows carrying `NA` (or blank
-#'                `""`) values should be removed from `dfIN` before the statistics are calculated
-#'                (default: `TRUE`).
+#' @param sbRemNA ([logical]) a Boolean value that specifies whether rows whose response variable
+#'                (`ssVarY`) value is `NA` (or blank `""` when that column is character) should be
+#'                removed from `dfIN` before the statistics are calculated. No other column - and
+#'                in particular no grouping variable - is screened (default: `TRUE`).
 #' @param sdConfInt ([numeric]) a Numeric value that specifies the confidence level of the
 #'                  interval around the mean, expressed as a decimal (i.e. `0.95` for a 95%
 #'                  confidence interval) (default: `0.95`).
@@ -117,16 +138,18 @@
 #'
 #'
 #' @returns
-#' A [data.frame] (returned visibly) with one row per grouping level and `4 + n` columns, where
+#' A [data.frame] (returned visibly) with one row per grouping level and `14 + n` columns, where
 #' `n` is the number of grouping variables supplied: <br>
 #' - the `vsGroupVars` columns themselves, in the order supplied; <br>
 #' - `n`, `Min`, `Max`, `Range`; <br>
 #' - `Sum_<x>`, `Mean_<x>`; <br>
-#' - `ModeValue`, `ModeFreq`, `ModePerc`, `Median`, `StdErr`, `StdDev`, `ConfInts`.
+#' - `ModeValue`, `ModeFreq`, `ModePerc`, `Median`, `StdErr`, `StdDev`, `ConfInts`; <br>
+#' - `SampleFlag` - a text flag marking a limited sample size (`""` when the sample is adequate).
 #'
-#' A one-variable request therefore returns 14 columns, a two-variable request 15 columns and a
-#' three-variable request 16 columns. Grouping levels that still carry an `NA` statistic after the
-#' calculations (e.g. a group with `n == 1`) are dropped from the returned table. <br> <br>
+#' A one-variable request therefore returns 15 columns, a two-variable request 16 columns and a
+#' three-variable request 17 columns. Every grouping level is retained: a group whose sample size
+#' is too small for a confidence interval (e.g. `n == 1`) is returned with `NA` deviation
+#' statistics and a `SampleFlag` diagnostic rather than being dropped. <br> <br>
 #'
 #' When an input argument is invalid (e.g. `dfIN = NULL` or a `vsGroupVars` value that is not a
 #' column of `dfIN`) the function posts a red diagnostic to the R console (via
@@ -142,22 +165,22 @@
 #' dfCPUE <- utils::read.csv("data/dfSEAFO_GPS_CPUE.csv", check.names = FALSE)
 #'
 #' coStats <- SEAFO::data_stats_calc.mean.stats(
-#'   dfIN           = dfCPUE,
-#'   ssMeanVar      = "Total Catch Weight kg",
-#'   ssMeanVarShort = "Catch",
-#'   vsGroupVars    = "Year",
-#'   sbRemNA        = TRUE,
-#'   sdConfInt      = 0.95,
-#'   siDeciPlaces   = 2L
+#'   dfIN         = dfCPUE,
+#'   ssVarY       = "Total Catch Weight kg",
+#'   ssVarYShort  = "Catch",
+#'   vsGroupVars  = "Year",
+#'   sbRemNA      = TRUE,
+#'   sdConfInt    = 0.95,
+#'   siDeciPlaces = 2L
 #' )
 #' coStats   # <- One row per fishing year ===
 #'
 #'
-#' ### TWO grouping variables, sorted NUMERIC (1) then MONTH (3) ...
+#' ### TWO grouping variables, sorted NUMERIC (1) then STRING (2) ...
 #' coStats2 <- SEAFO::data_stats_calc.mean.stats(
 #'   dfIN                = dfCPUE,
-#'   ssMeanVar           = "Total Catch Number",
-#'   ssMeanVarShort      = "Num",
+#'   ssVarY              = "Total Catch Number",
+#'   ssVarYShort         = "Num",
 #'   vsGroupVars         = c("Year", "species_code"),
 #'   sbSortData          = TRUE,
 #'   viSortTypeGroupVars = c(1, 2)
@@ -168,7 +191,7 @@
 #' ### THREE grouping variables (the maximum allowed) ...
 #' coStats3 <- SEAFO::data_stats_calc.mean.stats(
 #'   dfIN        = dfCPUE,
-#'   ssMeanVar   = "Total Catch Weight kg",
+#'   ssVarY      = "Total Catch Weight kg",
 #'   vsGroupVars = c("Year", "species_code", "gear_id_fk")
 #' )
 #' coStats3
@@ -178,7 +201,7 @@
 #' @export
 #? ### ### ###
 "data_stats_calc.mean.stats" <- function(
-  dfIN=NULL, ssMeanVar=NULL, ssMeanVarShort=NULL, vsGroupVars=NULL, sbRemNA=TRUE,
+  dfIN=NULL, ssVarY=NULL, ssVarYShort=NULL, vsGroupVars=NULL, sbRemNA=TRUE,
   sdConfInt=0.95, siDeciPlaces=3L, sbSortData=FALSE, viSortTypeGroupVars=c(1,1,1), ...
 ) {
 
@@ -192,17 +215,17 @@
     RCT_TAG_FUNC_ID_121_    <- "data_stats_calc.mean.stats";      # <- Function ID - 1:1 (121) !!!
     RCT_TAG_FUNC_ID_LONG_   <- "SEAFO::DATA_STATS_Calc.Mean.Stats";   # <- Func-ID - LONG !!!
 
-    RCT_INT_CELN_START_ <- 180L;   # <- The Code Editor Line Number (CELN) at which the function
+    RCT_INT_CELN_START_ <- 203L;   # <- The Code Editor Line Number (CELN) at which the function
                                    #    OPENING <normal> brace/bracket "(" is located !!!
-    RCT_INT_CELN_STOP_  <- 654L;   # <- The Code Editor Line Number (CELN) at which the function
+    RCT_INT_CELN_STOP_  <- 702L;   # <- The Code Editor Line Number (CELN) at which the function
                                    #    CLOSING <curly> brace/bracket "}" is located !!!
 
 
 
     ####   STEP 02 - Internalize all Function Arguments <Func-Args>   ####
     dfIN_                <- dfIN;
-    ssMeanVar_           <- ssMeanVar;
-    ssMeanVarShort_      <- ssMeanVarShort;
+    ssVarY_              <- ssVarY;
+    ssVarYShort_         <- ssVarYShort;
     vsGroupVars_         <- vsGroupVars;
     sbRemNA_             <- sbRemNA;
     sdConfInt_           <- sdConfInt;
@@ -265,7 +288,6 @@
     rasStatsSD              <- stats::sd;
     rasStatsQT              <- stats::qt;
     rasStatsMEDIAN          <- stats::median;
-    rasStatsNA.OMIT         <- stats::na.omit;
 
     rasSeafoCOLORS          <- SEAFO::RENV_COLOURS;
     rasSeafoPostNOTE        <- SEAFO::info.post.note;
@@ -315,6 +337,11 @@
     rcf_calc.mode <- function(voVarY=NULL) {
       ###  Compile the mode (i.e. the most frequent value), its frequency & its percentage !!!
       coTBL_   <- rasBaseTABLE(voVarY);
+      if (rasBaseLENGTH(coTBL_) == 0L) {   # <- No usable (non-NA) value in this group !!!
+        rasBaseRETURN(
+          rasBaseLIST("MODE_VALUE" = NA_real_, "MODE_FREQ" = NA_real_, "MODE_PERC" = NA_real_)
+        );
+      }
       vnVALS_  <- rasBaseAsNUMERIC(rasBaseNAMES(coTBL_));
       vnFREQS_ <- rasBaseAsNUMERIC(coTBL_);
       vnPERCS_ <- (vnFREQS_ / rasBaseSUM(vnFREQS_)) * 100;
@@ -342,11 +369,17 @@
       ###      from the ROUNDED `StdDev`, and `ConfInts` from the ROUNDED `StdErr`) !!!
       vnVals_   <- rasBaseAsNUMERIC(dfData[[ssVarY]]);
       siN_      <- rasBaseNROW(dfData);
-      snSTDEV_  <- rasBaseROUND(rasStatsSD(vnVals_), siDeciPlaces);
-      snSTDERR_ <- rasBaseROUND(snSTDEV_ / rasBaseSQRT(siN_), siDeciPlaces);
-      snCONFNT_ <- rasBaseROUND(
-        snSTDERR_ * rasStatsQT((snConfInt / 2) + 0.5, siN_ - 1L), siDeciPlaces
-      );
+      if (siN_ < 2L) {   # <- One observation cannot yield a deviation statistic (avoids qt NaN) !!!
+        snSTDEV_  <- NA_real_;
+        snSTDERR_ <- NA_real_;
+        snCONFNT_ <- NA_real_;
+      } else {
+        snSTDEV_  <- rasBaseROUND(rasStatsSD(vnVals_), siDeciPlaces);
+        snSTDERR_ <- rasBaseROUND(snSTDEV_ / rasBaseSQRT(siN_), siDeciPlaces);
+        snCONFNT_ <- rasBaseROUND(
+          snSTDERR_ * rasStatsQT((snConfInt / 2) + 0.5, siN_ - 1L), siDeciPlaces
+        );
+      }
       coMODE_   <- rcf_calc.mode(vnVals_);
       rasBaseRETURN(
         rasBaseC(
@@ -396,7 +429,7 @@
       );
     }
 
-    if (!sbExitOnError_ && rasBaseIsNULL(ssMeanVar_)) {   # <- Response variable null check !!!
+    if (!sbExitOnError_ && rasBaseIsNULL(ssVarY_)) {   # <- Response variable null check !!!
       sbExitOnError_ <- TRUE;
       rasSeafoPostNOTE(
         siCallCELN = rasSeafoGetCELN(
@@ -404,7 +437,7 @@
           sbUseAlias = TRUE, ssAliasValue = "rasSeafoGetCELN\\(", siCallIndex = 3L
         ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
         csColorBody = rasSeafoCOLORS$RedFORE, csColorHead = rasSeafoCOLORS$RedFORE,
-        ssBody = "RESPONSE VARIABLE [ ssMeanVar ] CANNOT BE NULL !!!", ...
+        ssBody = "RESPONSE VARIABLE [ ssVarY ] CANNOT BE NULL !!!", ...
       );
     }
 
@@ -423,7 +456,7 @@
 
 
     ####   5.2 - Structural Checks (i.e. variable names & grouping-variable count)   ####
-    if (!sbExitOnError_ && !(ssMeanVar_ %in% rasBaseNAMES(dfIN_))) {   # <- Name accuracy !!!
+    if (!sbExitOnError_ && !(ssVarY_ %in% rasBaseNAMES(dfIN_))) {   # <- Name accuracy !!!
       sbExitOnError_ <- TRUE;
       rasSeafoPostNOTE(
         siCallCELN = rasSeafoGetCELN(
@@ -432,8 +465,8 @@
         ), sbShowTail = FALSE, sbPostAlways = TRUE, ssHead = RCT_TAG_FUNC_ID_SHORT_,
         csColorBody = rasSeafoCOLORS$RedFORE, csColorHead = rasSeafoCOLORS$RedFORE,
         ssBody = rasBasePASTE0(
-          "RESPONSE VARIABLE [ ssMeanVar ] NOT FOUND IN [ dfIN ] DATAFRAME ('",
-          ssMeanVar_, "') !!!"
+          "RESPONSE VARIABLE [ ssVarY ] NOT FOUND IN [ dfIN ] DATAFRAME ('",
+          ssVarY_, "') !!!"
         ), ...
       );
     }
@@ -477,17 +510,16 @@
     ####   5.3 - Run MAIN Function Code Logic   ####
     if (!sbExitOnError_) {
 
-      ####   5.3.1 - Remove <NA> & blank ('') rows from the input data set (if requested) !!!
+      ####   5.3.1 - Remove rows with a missing RESPONSE value (if requested) !!!
       siRowsBEFORE_ <- rasBaseNROW(dfIN_);
       if (sbRemNA_) {
-        vbiISBLANK_ <- rasBaseREP(FALSE, siRowsBEFORE_);
-        for (ssVarCOL_ in rasBaseNAMES(dfIN_)) {   # <- NB: blank ('') cell values only !!!
-          if (rasBaseIsCHARACTER(dfIN_[[ssVarCOL_]])) {
-            vbiISBLANK_ <- vbiISBLANK_ | (dfIN_[[ssVarCOL_]] == "");
-          }
+        ###  NB: ONLY the response variable is screened for missing values - the grouping
+        ###      variables and every other column of `dfIN` are left completely untouched !!!
+        vbiIsMISSING_ <- rasBaseIsNA(dfIN_[[ssVarY_]]);
+        if (rasBaseIsCHARACTER(dfIN_[[ssVarY_]])) {
+          vbiIsMISSING_ <- vbiIsMISSING_ | (dfIN_[[ssVarY_]] == "");
         }
-        dfIN_ <- dfIN_[!vbiISBLANK_, , drop = FALSE];
-        dfIN_ <- rasStatsNA.OMIT(dfIN_);
+        dfIN_ <- dfIN_[!vbiIsMISSING_, , drop = FALSE];
         siRowsREMOVED_ <- siRowsBEFORE_ - rasBaseNROW(dfIN_);
         rasSeafoPostNOTE(
           siCallCELN = rasSeafoGetCELN(
@@ -497,7 +529,8 @@
           ssBody = rasBasePASTE0(
             "REMOVED ", siRowsREMOVED_,
             rasBaseIfELSE(siRowsREMOVED_ == 1L, " row ", " rows "),
-            "carrying 'NA' or blank ('') values -> ", rasBaseNROW(dfIN_), " row(s) remain !!!"
+            "with a missing response value [ ", ssVarY_, " ] -> ",
+            rasBaseNROW(dfIN_), " row(s) remain !!!"
           ), ...
         );
       }
@@ -547,12 +580,12 @@
 
       ####   5.3.5 - Prime the <descriptive stats> output data frame !!!
       siNGROUPS_    <- rasBaseNROW(dfGROUPS_);
-      ssMeanTITLE_  <- rasBaseIfELSE(
-        rasBaseIsNULL(ssMeanVarShort_), ssMeanVar_, ssMeanVarShort_
+      ssVarYTITLE_  <- rasBaseIfELSE(
+        rasBaseIsNULL(ssVarYShort_), ssVarY_, ssVarYShort_
       );
       vssColsCOUNTS_ <- rasBaseC(
         "n", "Min", "Max", "Range",
-        rasBasePASTE0("Sum_", ssMeanTITLE_), rasBasePASTE0("Mean_", ssMeanTITLE_)
+        rasBasePASTE0("Sum_", ssVarYTITLE_), rasBasePASTE0("Mean_", ssVarYTITLE_)
       );
       vssColsSTATS_  <- rasBaseC(
         "ModeValue", "ModeFreq", "ModePerc", "Median", "StdErr", "StdDev", "ConfInts"
@@ -564,6 +597,7 @@
       for (ssVarCOL_ in vssColsALL_[-1L]) {
         dfStatsOUT_[[ssVarCOL_]] <- rasBaseREP(NA_real_, siNGROUPS_);
       }
+      dfStatsOUT_[["SampleFlag"]] <- rasBaseREP("", siNGROUPS_);   # <- Low-n indicator !!!
 
       ####   5.3.6 - Calculate the descriptive statistics for every grouping level !!!
       for (siRow_ in rasBaseSEQLEN(siNGROUPS_)) {
@@ -592,29 +626,42 @@
 
         ###  Calculate the <descriptive statistics> of this grouping combination !!!
         coSTATS_ <- rcf_calc.desc.stats(
-          dfData = dfSUBSET_, ssVarY = ssMeanVar_,
+          dfData = dfSUBSET_, ssVarY = ssVarY_,
           snConfInt = sdConfInt_, siDeciPlaces = siDeciPlaces_
         );
 
+        ###  Flag any group whose sample size is too small for a dependable interval !!!
+        siN_       <- rasBaseNROW(dfSUBSET_);
+        sbHasDATA_ <- rasBaseANY(!rasBaseIsNA(dfSUBSET_[[ssVarY_]]));
+        ssFlag_    <- "";
+        if (!sbHasDATA_) {
+          ssFlag_ <- "NO DATA (response all NA)";
+        } else if (siN_ == 1L) {
+          ssFlag_ <- "LOW (n = 1): SD/SE/CI undefined";
+        } else if (siN_ == 2L) {
+          ssFlag_ <- "LOW (n = 2): very wide CI";
+        }
+
         ###  Populate the <pre-allocated> output data frame columns !!!
-        dfStatsOUT_[siRow_, "n"]           <- rasBaseNROW(dfSUBSET_);
-        dfStatsOUT_[siRow_, "Min"]         <- coSTATS_[["MIN"]];
-        dfStatsOUT_[siRow_, "Max"]         <- coSTATS_[["MAX"]];
-        dfStatsOUT_[siRow_, "Range"]       <- coSTATS_[["RANGE"]];
+        dfStatsOUT_[siRow_, "n"]                <- siN_;
+        dfStatsOUT_[siRow_, "Min"]              <- coSTATS_[["MIN"]];
+        dfStatsOUT_[siRow_, "Max"]              <- coSTATS_[["MAX"]];
+        dfStatsOUT_[siRow_, "Range"]            <- coSTATS_[["RANGE"]];
         dfStatsOUT_[siRow_, vssColsCOUNTS_[5L]] <- coSTATS_[["SUM"]];
         dfStatsOUT_[siRow_, vssColsCOUNTS_[6L]] <- coSTATS_[["MEAN"]];
-        dfStatsOUT_[siRow_, "ModeValue"]   <- coSTATS_[["MODEVALUE"]];
-        dfStatsOUT_[siRow_, "ModeFreq"]    <- coSTATS_[["MODEFREQ"]];
-        dfStatsOUT_[siRow_, "ModePerc"]    <- coSTATS_[["MODEPERC"]];
-        dfStatsOUT_[siRow_, "Median"]      <- coSTATS_[["MEDIAN"]];
-        dfStatsOUT_[siRow_, "StdErr"]      <- coSTATS_[["STDERR"]];
-        dfStatsOUT_[siRow_, "StdDev"]      <- coSTATS_[["STDEV"]];
-        dfStatsOUT_[siRow_, "ConfInts"]    <- coSTATS_[["CONFINT"]];
+        dfStatsOUT_[siRow_, "ModeValue"]        <- coSTATS_[["MODEVALUE"]];
+        dfStatsOUT_[siRow_, "ModeFreq"]         <- coSTATS_[["MODEFREQ"]];
+        dfStatsOUT_[siRow_, "ModePerc"]         <- coSTATS_[["MODEPERC"]];
+        dfStatsOUT_[siRow_, "Median"]           <- coSTATS_[["MEDIAN"]];
+        dfStatsOUT_[siRow_, "StdErr"]           <- coSTATS_[["STDERR"]];
+        dfStatsOUT_[siRow_, "StdDev"]           <- coSTATS_[["STDEV"]];
+        dfStatsOUT_[siRow_, "ConfInts"]         <- coSTATS_[["CONFINT"]];
+        dfStatsOUT_[siRow_, "SampleFlag"]       <- ssFlag_;
 
       }
 
-      ####   5.3.7 - Drop the <NA> grouping levels & post the <completed> results note !!!
-      dfStatsOUT_ <- rasStatsNA.OMIT(dfStatsOUT_);
+      ####   5.3.7 - Post the <completed> results note !!!
+      siFLAGGED_ <- rasBaseSUM(dfStatsOUT_[["SampleFlag"]] != "");
       rasSeafoPostNOTE(
         siCallCELN = rasSeafoGetCELN(
           ssFuncName = RCT_TAG_FUNC_ID_121_, sbRunByForce = TRUE,
@@ -623,7 +670,8 @@
         ssBody = rasBasePASTE0(
           "COMPLETED: ", rasBaseNROW(dfStatsOUT_), " row(s) x ",
           rasBaseNCOL(dfStatsOUT_), " column(s) | ", rasBaseLENGTH(vsGroupVars_),
-          " grouping variable(s) | confidence level = ", sdConfInt_ * 100, "%"
+          " grouping variable(s) | confidence level = ", sdConfInt_ * 100,
+          "% | limited samples = ", siFLAGGED_
         ), ...
       );
 
