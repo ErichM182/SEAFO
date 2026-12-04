@@ -201,6 +201,15 @@ chronologically (January first) rather than alphabetically; \if{html}{\out{<br>}
 An index that is missing, \code{NA} or outside the \verb{1..6} range falls back to \code{"NUMERIC"}. Whenever
 a value cannot be parsed under its declared type, the original column is used as text instead,
 so sorting always succeeds and never raises an \verb{if (NA)} error.
+
+The returned \code{data.frame} always reports its groups \strong{grouping-variable-1-major}:
+\code{vsGroupVars[1]} is the primary key, \code{vsGroupVars[2]} the secondary key and \code{vsGroupVars[3]}
+the tertiary key. With \code{sbSortData = TRUE} that hierarchy follows the declared data types
+above; with \code{sbSortData = FALSE} it falls back to \emph{first appearance} order (i.e. the order in
+which each value is first encountered in \code{dfIN}), which mirrors the nest of loops in the legacy
+script. Either way the hierarchy is resolved in a \strong{single} hierarchical sort, so an incomplete
+combination grid (i.e. a year that occurs with only \emph{some} of the gear types) cannot interleave
+the levels of a lower-ranking variable.
 }
 
 \subsection{Row order}{

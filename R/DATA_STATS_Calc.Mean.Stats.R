@@ -102,6 +102,15 @@
 #' a value cannot be parsed under its declared type, the original column is used as text instead,
 #' so sorting always succeeds and never raises an `if (NA)` error.
 #'
+#' The returned `data.frame` always reports its groups **grouping-variable-1-major**:
+#' `vsGroupVars[1]` is the primary key, `vsGroupVars[2]` the secondary key and `vsGroupVars[3]`
+#' the tertiary key. With `sbSortData = TRUE` that hierarchy follows the declared data types
+#' above; with `sbSortData = FALSE` it falls back to *first appearance* order (i.e. the order in
+#' which each value is first encountered in `dfIN`), which mirrors the nest of loops in the legacy
+#' script. Either way the hierarchy is resolved in a **single** hierarchical sort, so an incomplete
+#' combination grid (i.e. a year that occurs with only *some* of the gear types) cannot interleave
+#' the levels of a lower-ranking variable.
+#'
 #' ### Row order
 #' The returned table is ordered *grouping-variable-1 major* (i.e. variable 1 first, then 2, then
 #' 3), each variable in the order in which its values are first encountered in the (optionally
@@ -239,9 +248,9 @@
     RCT_TAG_FUNC_ID_121_    <- "data_stats_calc.mean.stats";      # <- Function ID - 1:1 (121) !!!
     RCT_TAG_FUNC_ID_LONG_   <- "SEAFO::DATA_STATS_Calc.Mean.Stats";   # <- Func-ID - LONG !!!
 
-    RCT_INT_CELN_START_ <- 227L;   # <- The Code Editor Line Number (CELN) at which the function
+    RCT_INT_CELN_START_ <- 236L;   # <- The Code Editor Line Number (CELN) at which the function
                                    #    OPENING <normal> brace/bracket "(" is located !!!
-    RCT_INT_CELN_STOP_  <- 802L;   # <- The Code Editor Line Number (CELN) at which the function
+    RCT_INT_CELN_STOP_  <- 821L;   # <- The Code Editor Line Number (CELN) at which the function
                                    #    CLOSING <curly> brace/bracket "}" is located !!!
 
 
@@ -290,7 +299,6 @@
     rasBaseMATCH            <- base::match;
     rasBaseNCHAR            <- base::nchar;
     rasBaseTABLE            <- base::table;
-    rasBaseREV              <- base::rev;
     rasBaseIsNA             <- base::is.na;
     rasBaseORDER            <- base::order;
     rasBaseROUND            <- base::round;
@@ -632,11 +640,11 @@
       }
 
       ####   5.3.2 - Resolve the <data sorting types> of the grouping variables !!!
+      ###  NB: resolved ALWAYS (i.e. even when `sbSortData = FALSE`) because the returned
+      ###      group combinations are always reported <grouping-variable-1-major> !!!
       vssSortTYPES_ <- rasBaseREP(RCT_SORT_TYPES_[1L], rasBaseLENGTH(vsGroupVars_));
-      if (sbSortData_) {
-        for (siIdxVAR_ in rasBaseSEQLEN(rasBaseLENGTH(vsGroupVars_))) {
-          vssSortTYPES_[siIdxVAR_] <- rcf_get.sort.type(viSortTypeGroupVars_[siIdxVAR_]);
-        }
+      for (siIdxVAR_ in rasBaseSEQLEN(rasBaseLENGTH(vsGroupVars_))) {
+        vssSortTYPES_[siIdxVAR_] <- rcf_get.sort.type(viSortTypeGroupVars_[siIdxVAR_]);
       }
 
       ####   5.3.3 - Sort the input data set on the grouping variables (if requested) !!!
@@ -666,14 +674,25 @@
 
       ####   5.3.4 - Compile the <unique> grouping variable combinations !!!
       dfGROUPS_ <- rasBaseUNIQUE(dfIN_[, vsGroupVars_, drop = FALSE]);
-      ###  Re-order <grouping-variable-1-major> (i.e. variable 1 first, then 2, then 3), each
-      ###  variable in <first appearance> order - this mirrors the legacy script's nesting !!!
-      for (ssVarORDER_ in rasBaseREV(vsGroupVars_)) {
-        voiRANK_  <- rasBaseMATCH(
-          dfGROUPS_[[ssVarORDER_]], rasBaseUNIQUE(dfGROUPS_[[ssVarORDER_]])
-        );
-        dfGROUPS_ <- dfGROUPS_[rasBaseORDER(voiRANK_, method = "radix"), , drop = FALSE];
+      ###  Report the group combinations <grouping-variable-1-major> (i.e. variable 1 first, then
+      ###  2, then 3) with a SINGLE hierarchical `base::order()` call over one <sort key> per
+      ###  grouping variable. NB: sequencing the keys one variable at a time (as the legacy
+      ###  script nested its loops) destroys the hierarchy, and ranking by <first appearance>
+      ###  is WRONG whenever the combination grid is incomplete (i.e. when a lower-ranking value
+      ###  first appears only in a later top-level group) !!!
+      dfGroupKEYS_ <- dfGROUPS_;
+      for (siIdxVAR_ in rasBaseSEQLEN(rasBaseLENGTH(vsGroupVars_))) {
+        if (sbSortData_) {   # <- Declared data type (i.e. NUMERIC, MONTH, DATE, ...) !!!
+          dfGroupKEYS_[[siIdxVAR_]] <- rcf_get.sort.key(
+            voCol = dfGROUPS_[[siIdxVAR_]], ssSortType = vssSortTYPES_[siIdxVAR_]
+          );
+        } else {             # <- Legacy <first appearance> order (i.e. as encountered) !!!
+          dfGroupKEYS_[[siIdxVAR_]] <- rasBaseMATCH(
+            dfGROUPS_[[siIdxVAR_]], rasBaseUNIQUE(dfGROUPS_[[siIdxVAR_]])
+          );
+        }
       }
+      dfGROUPS_ <- dfGROUPS_[rasBaseDoCALL(rasBaseORDER, dfGroupKEYS_), , drop = FALSE];
 
       ####   5.3.5 - Prime the <descriptive stats> output data frame !!!
       siNGROUPS_    <- rasBaseNROW(dfGROUPS_);

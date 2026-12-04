@@ -10,7 +10,7 @@ RCT_IS_VERBOSE_RT_MODE_ <- FALSE;   # <- The `VERBOSE` <dev> Run-Time Mode Track
 
 ### R Library CRAN Code and Documentation Checking Function ...
 SEAFO::devs.check.code.specs(
-  sbCheckCRAN = T,   # <- Set this to `FALSE` if you only want to update the documentation !!!
+  sbCheckCRAN = F,   # <- Set this to `FALSE` if you only want to update the documentation !!!
   sbIsProdRel = F    # <- Set this to `TRUE` if you are running a PRODUCTION Release <test> !!!
 );
 
@@ -441,9 +441,9 @@ dfRawCPUE_[ dfRawCPUE_[["Set_Year"]] == 2010, c("Set_ID", "Vessel_ID","Set_Year"
 
 dfStatsCATCH_ <- SEAFO::data_stats_calc.mean.stats(
   dfIN = dfRawCPUE_, ssVarY = "Set_Tot_Catch_Kg", ssVarYShort = "Catch_kg", sbSortData = TRUE,
-  vsGroupVars = c("Set_Year", "Vessel_ID", "Set_Month"), viSortTypeGroupVars = c(1, )
+  vsGroupVars = c("Set_Year", "Vessel_ID", "Set_Month"), viSortTypeGroupVars = c(1, 2, 1)
 )
-
+unique(dfStatsCATCH_$Set_Year)
 
 coResHRCv01_ <- SEAFO::data_hcrs_calc.tac.via.v01.hcr(
   snCurrTAC = 162 , snSlopeCPUE = -0.0026758,
