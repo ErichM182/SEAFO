@@ -195,19 +195,19 @@
 #' library(SEAFO)   # <- Loads the `SEAFO` library (if <already> installed locally).
 #'
 #' dfCPUE <- base::data.frame(   # <- Self-contained rows (no external file needed).
-#'   Year                   = base::c(base::rep(2009L, 4L), base::rep(2010L, 4L)),
-#'   `SEAFO Div`            = base::c(base::rep("D0", 4L), base::rep("D1", 4L)),
-#'   species_code           = base::rep("TOP", 8L),
-#'   gear_id_fk             = base::rep("LLS", 8L),
-#'   cat_Is_discard         = base::rep(base::c(FALSE, FALSE, TRUE, TRUE), 2L),
-#'   `Total Catch Weight kg` = base::c(38, 40, 2, 1, 120.5, 80, 0, 3),
-#'   `Total Catch Number`   = base::c(12L, 10L, 1L, 0L, 40L, 25L, 0L, 1L),
-#'   check.names = FALSE
+#'   Year            = base::c(base::rep(2009L, 4L), base::rep(2010L, 4L)),
+#'   SEAFO_Div       = base::c(base::rep("D0", 4L), base::rep("D1", 4L)),
+#'   species_code    = base::rep("TOP", 8L),
+#'   gear_id_fk      = base::rep("LLS", 8L),
+#'   cat_Is_discard  = base::rep(base::c(FALSE, FALSE, TRUE, TRUE), 2L),
+#'   total_catch_kg  = base::c(38, 40, 2, 1, 120.5, 80, 0, 3),
+#'   total_catch_nrs = base::c(12L, 10L, 1L, 0L, 40L, 25L, 0L, 1L),
+#'   check.names     = FALSE
 #' )
 #'
 #' coStats <- SEAFO::data_stats_calc.mean.stats(
 #'   dfIN         = dfCPUE,
-#'   ssVarY       = "Total Catch Weight kg",
+#'   ssVarY       = "total_catch_kg",
 #'   ssVarYShort  = "Catch_kg",
 #'   vsGroupVars  = "Year",
 #'   sbRemNA      = TRUE,

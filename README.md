@@ -19,8 +19,8 @@ South East Atlantic Fisheries Organisation (SEAFO)</sub>
 
 <br/>
 
-**Latest Release (Production [alpha]): `0.0.8` — 16 Dec 2026 @ 13:31:13.158 CAT**<br/>
-**Active Development (ActDev): `0.0.8.03` — 16 Dec 2026 @ 13:31:13.158 CAT**
+**Latest Release (Production [alpha]): `0.0.8` [16 Dec 2026 @ 13:31:13.158 CAT]**<br/>
+**Active Development (ActDev): `0.0.8.03` [16 Dec 2026 @ 13:31:13.158 CAT]**
 
 </div>
 
