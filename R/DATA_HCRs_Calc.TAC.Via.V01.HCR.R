@@ -555,7 +555,7 @@
           ### Calculate the CPUE accordingly ...
           dfRawCPUEs_[[
             rasBasePASTE0("CPUE_", enUnitsCatch_, ".", enUnitsEffort_)
-          ]] <- dfRawCPUEs_[[ssVarCatch_]] / dfRawCPUE_[[ssVarEffort_]];
+          ]] <- dfRawCPUEs_[[ssVarCatch_]] / dfRawCPUEs_[[ssVarEffort_]];
 
 
 

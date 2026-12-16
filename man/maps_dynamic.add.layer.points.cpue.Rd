@@ -2,349 +2,296 @@
 % Please edit documentation in R/MAPS_DYNAMIC.Add.Layer.Points.Data.CPUE.R
 \name{maps_dynamic.add.layer.points.cpue}
 \alias{maps_dynamic.add.layer.points.cpue}
-\title{Add a VMS Points Layer to a SEAFO Leaflet BaseMap}
+\title{Add a CPUE Points Layer to a SEAFO Leaflet BaseMap}
 \usage{
 maps_dynamic.add.layer.points.cpue(
-  leafMap = NULL,
-  sFileGPS = NULL,
-  sPathData = NULL,
-  sVarY = "Total_Catch_Weight_kg",
-  sVarLAT = "Start_Set_Latitude",
-  sVarLON = "Start_Set_Longitude",
-  sGroupBySelect = "NONE",
+  coLeafMap = NULL,
+  ssFileGPS = NULL,
+  ssPathData = NULL,
+  ssVarY = "Total_Catch_Weight_kg",
+  ssVarLAT = "Start_Set_Latitude",
+  ssVarLON = "Start_Set_Longitude",
+  vsGroupBySelect = "NONE",
   enModeHexAggr = enModeHexAGGR$SUM,
-  bShowHexGrid = FALSE,
+  sbShowHexGrid = FALSE,
   enTypeGPS = enTypeGPS$CATCH,
   vsPlotSPP = lstCodeSPP$YHI,
-  sGroupBy = lstGroupBY$YEAR,
-  sTitleLyrCntrlr = "SEAFO CA Map Layers",
-  lstLocControls = "left",
-  bSaveMap = FALSE,
-  bSingleMap = TRUE,
-  sPlotRate = enShowRTE$NONE,
-  bShowLabels = TRUE,
+  ssGroupBy = lstGroupBY$YEAR,
+  ssTitleLyrCntrlr = "SEAFO CA Map Layers",
+  lsLocControls = "left",
+  sbSaveMap = FALSE,
+  sbSingleMap = TRUE,
+  ssPlotRate = enShowRTE$NONE,
+  sbShowLabels = TRUE,
   sLabelsFull = FALSE,
-  bShowLyrCntrlr = TRUE,
-  bPrintInfoRF = FALSE,
-  bPrintArgsRF = FALSE,
-  bPrintStatusRF = FALSE
+  sbShowLyrCntrlr = TRUE,
+  sbPrintInfoRF = FALSE,
+  sbPrintArgsRF = FALSE,
+  sbPrintStatusRF = FALSE
 )
 }
 \arguments{
-\item{lmMapObj}{(\link[leaflet:leaflet]{leaflet}) a \code{leaflet} map object (i.e. an \code{htmlwidget}) to which the VMS
-points layer must be added. The map is modified in place and handed back, so
-the argument may NOT be \code{NULL} (the function stops with an informative error
-when it is). Typically this is the widget returned by
-\code{\link[=maps_dynamic.compile.basemap]{maps_dynamic.compile.basemap()}}.}
+\item{coLeafMap}{(\link[leaflet:leaflet]{leaflet}) a \code{leaflet} map object (i.e. an \code{htmlwidget}) to which the points
+layer must be added. In the plotting path the argument may NOT be \code{NULL}: the
+function stops with an informative error (\code{stop()}) when it is (default:
+\code{NULL}). Typically the widget returned by
+\code{\link[=maps_dynamic.compile.basemap]{maps_dynamic.compile.basemap()}}. NB: the modified widget is printed
+to the Viewer pane, not returned (see \verb{@returns}).}
 
-\item{dfVMS}{(\link{data.frame}) a Data Frame holding the VMS records (i.e. one row per position
-fix). When \code{NULL} (the default) the demonstration data set that ships with the
-package is read from \code{./data/dfSEAFO_GPS_CPUE.csv}. NB: that path is RELATIVE, so
-the function expects to be run from the R Project (i.e. package source) root -
-i.e. the directory that holds the \verb{data/} folder. The frame must carry the
-coordinate, date-time, year and vessel-identifier columns, plus (optionally) the
-speed, the heading and an explicit steaming/stationary state (see the \verb{ssVar*}
-arguments).}
+\item{ssFileGPS}{(\link{character}) a String or Text (i.e. \link{character}) value that specifies the
+file name of the CSV data file holding the records (default: \code{NULL}). In
+the plotting path the argument may NOT be \code{NULL}: the function stops with
+an informative error when it is. The file is read with \code{utils::read.csv()}
+from \code{file.path(ssPathData, ssFileGPS)}.}
 
-\item{snSpeedSplit}{(\link{numeric}) a Numeric (i.e. \link{numeric}) value that specifies the speed
-threshold (in knots) that separates the two Vessel States (default: \code{1.15}).
-A record at or above the threshold is treated as "steaming" and is drawn as a
-triangle pointing along its heading; a record below it is treated as
-"stationary" and is drawn as a dot. The threshold is bypassed when the speed
-column carries an explicit state (i.e. text such as "steaming" or
-"stationary", or a column name containing "state", "status" or "condition").}
+\item{ssPathData}{(\link{character}) a String or Text (i.e. \link{character}) value that specifies the
+directory (folder) in which \code{ssFileGPS} is located. When \code{NULL} (the
+default) the function sets it to \code{"./02. Map Inputs/01. GPS Data/"} and
+reports the fallback with blue and yellow console notes.}
 
-\item{ssVarShipCourse}{(\link{character}) a String or Text (i.e. \link{character}) value that specifies
-the VMS column holding the vessel heading (i.e. course over ground in degrees;
-default: \code{"CO"}). The heading orients the "steaming" triangles and is reported
-in the hover tooltip. Resolution falls back to \code{"Ships_CRS"}, \code{"Ship_Crs"} and
-\code{"Course (degrees)"}; the column is optional, so when it cannot be found every
-triangle simply points due North.}
+\item{ssVarY}{(\link{character}) a String or Text (i.e. \link{character}) value that specifies the
+numeric column of the records used by the hex-bin branch - i.e. the value
+summarised as \code{HexVal} and passed to \code{leaflethex::addHexbin(colorvar = ...)}
+(default: \code{"Total_Catch_Weight_kg"}). It is only read when \code{sbShowHexGrid = TRUE}
+and a single-species selection is plotted (see \code{vsPlotSPP}); the circle-marker
+branch does not use it.}
 
-\item{ssVarYear}{(\link{character}) a String or Text (i.e. \link{character}) value that specifies the
-VMS column used as the Time selector (i.e. the per-year check-boxes; default:
-\code{"VMS_Year"}). The column is REQUIRED. Resolution falls back to
-\code{"Year_Parsed"}, \code{"Year"} and \code{"YEAR"}, and the function stops when no such
-column exists. Each distinct (i.e. non-\code{NA}) value becomes one toggleable item
-in the Time control.}
+\item{ssVarLAT}{(\link{character}) a String or Text (i.e. \link{character}) value that specifies the
+column holding the latitude of each record (default: \code{"Start_Set_Latitude"}).
+It is read with \code{as.numeric()} and drives the vertical position of the
+markers (and the \code{lat} column of the hex-bin frame). The column name is
+matched literally (no alias resolution).}
 
-\item{ssLabelVarYear}{(\link{character}) a String or Text (i.e. \link{character}) value that specifies
-the caption prepended to the Time control box (default: \code{"VMS Years"}). A
-trailing colon is appended automatically when the label does not already end
-in one.}
+\item{ssVarLON}{(\link{character}) a String or Text (i.e. \link{character}) value that specifies the
+column holding the longitude of each record (default:
+\code{"Start_Set_Longitude"}). It is read with \code{as.numeric()} and drives the
+horizontal position of the markers (and the \code{lng} column of the hex-bin
+frame). The column name is matched literally (no alias resolution).}
 
-\item{sbShowToggleYear}{(\link{logical}) a Boolean value that specifies whether the Time control -
-i.e. the per-year check-boxes, which act as the MASTER CONTROL LAYER (MCL) -
-must be compiled (default: \code{TRUE}). When \code{TRUE} the control is the top-most
-control of the top-left corner and drives the toggle state of the Month, Flag
-and Vessel ID controls (see the \emph{Controls} section of \verb{@details}). When
-\code{FALSE} the control is omitted altogether, the Year filter is not applied and
-the remaining controls act independently of one another.}
+\item{vsGroupBySelect}{(\link{character}) a String or Text (i.e. \link{character}) value that selects
+how the grouping records are filtered before plotting. Only
+\code{"NONE"} (the default) is currently implemented: the complete data
+frame is used and no grouping filter is applied. Any other value
+enters an empty branch and adds nothing to the map.}
 
-\item{ssVarMonth}{(\link{character}) a String or Text (i.e. \link{character}) value that specifies the
-VMS column that drives the per-month selector (default: \code{"VMS_Month"}).
-Resolution falls back to \code{"Month_Parsed"}, \code{"Month"}, \code{"MONTH"}, \code{"MON"} and
-\code{"Mon"}; the column is optional. When it cannot be found no Month control is
-compiled, whatever the value of \code{sbShowToggleMonth}. Each distinct value
-becomes one toggleable item; a missing or blank cell is presented as the
-single item \code{"(none)"} so that those records stay reachable. Month names are
-ordered calendar-wise, numeric months numerically.}
+\item{enModeHexAggr}{an enumerated value from the \code{enModeHexAGGR} enum (i.e. one of
+\code{"COUNT"}, \code{"SUM"}, \code{"MAX"}, \code{"MIN"}, \code{"MEAN"}, \code{"MEDIAN"}; default:
+\code{enModeHexAGGR$SUM}) that is intended to choose the hex-bin aggregation
+function. RESERVED: the argument is currently NOT consumed - the body
+hard-codes \code{"max"} (and the intended \code{switch()} is commented out).}
 
-\item{ssLabelVarMonth}{(\link{character}) a String or Text (i.e. \link{character}) value that specifies
-the caption prepended to the Month control box (default: \code{"VMS Month"}). A
-trailing colon is appended automatically when the label does not already end
-in one.}
+\item{sbShowHexGrid}{(\link{logical}) a Boolean value that specifies whether, in addition to the
+circle markers, the selected records are summarised into hexagonal bins
+with \code{leaflethex::addHexbin()} (default: \code{FALSE}). The branch only runs
+inside the single-species selection (see \code{vsPlotSPP}): it computes
+\code{HexVal} (the \code{ssVarY} value as a percentage of its total, printed row by
+row), sets \code{lat}/\code{lng}, and adds the hexbin layer (radius 28, opacity
+0.28, \code{uniformSize = TRUE}, red-to-green colour ramp, aggregation
+hard-coded to \code{"max"}).}
 
-\item{sbShowToggleMonth}{(\link{logical}) a Boolean value that specifies whether the Month
-control must be compiled (default: \code{FALSE}). The control is added to the
-top-left corner BELOW the Time control, and is only compiled when the month
-column can also be resolved (see \code{ssVarMonth}). Its toggle state is
-live-linked to the Time control (i.e. the MCL).}
+\item{enTypeGPS}{an enumerated value from the \code{enTypeGPS} enum (i.e. one of \code{"BOTH"},
+\code{"CATCH"}, \code{"VMS"}; default: \code{enTypeGPS$CATCH}) that is intended to select
+which GPS record type is plotted. RESERVED: the argument is currently NOT
+consumed - every \code{enTypeGPS} branch in the body is commented out.}
 
-\item{ssVarShipIDs}{(\link{character}) a String or Text (i.e. \link{character}) value that specifies
-the VMS column holding the vessel identifier (default: \code{"Ship_Name_Anon"}).
-The column is REQUIRED. Resolution falls back to \code{"Vessel_Name"}, \code{"Name"} and
-\code{"Registry_number_IR"}, and the function stops when no such column exists.
-Each distinct (i.e. non-\code{NA}) value becomes one toggleable item in the Vessel
-ID control, and the same values drive the per-vessel colour palette.}
+\item{vsPlotSPP}{(\link{character}) a Character (i.e. \link{character}) vector describing the species
+selection, taken from the \code{lstCodeSPP} list of key-species codes (default:
+\code{lstCodeSPP$YHI}, i.e. \code{"Chaceon erytheiae"}, \code{"Deep-sea red crab"} and
+\code{"YHI"}). Only the first and third elements are read: \code{vsPlotSPP[1]} is
+compared with \code{lstCodeSPP$ALL[1]} (\code{"All Spp."}); when it differs the
+records are subset on the literal column \code{SP_Scientific_Name} matched to
+\code{vsPlotSPP[1]} - so that column must exist in the data - and the third
+element \code{vsPlotSPP[3]} is used as the prefix of each overlay group id
+(\code{"<vsPlotSPP[3]> - <level>"}). For \code{lstCodeSPP$TOP[1]} and
+\code{lstCodeSPP$YHI[1]} the control caption is overridden (see
+\code{ssTitleLyrCntrlr}). When \code{vsPlotSPP[1] == lstCodeSPP$ALL[1]} only an
+"ALL" console message is printed and no points are added.}
 
-\item{ssLabelVarShipIDs}{(\link{character}) a String or Text (i.e. \link{character}) value that
-specifies the caption prepended to the Vessel ID control box (default:
-\code{"Vessel ID"}). A trailing colon is appended automatically when the label does
-not already end in one.}
+\item{ssGroupBy}{(\link{character}) a String or Text (i.e. \link{character}) value that names the
+column used to split the selected records into overlay groups (default:
+\code{lstGroupBY$YEAR}, i.e. \code{"Year"}). One \code{leaflet} overlay group is created
+per unique level of that column (ordered decreasing), each with its own
+colour taken from \code{hcl.colors()} (\code{palette = "viridis"}). The \code{lstGroupBY}
+list also offers \code{AREA = "SEAFO_Div"}, \code{MONTH = "Month"},
+\code{VESSEL = "VesselName"} and \code{SPECIES = "SP_Scientific_Name"}. The column
+must exist in the input data.}
 
-\item{vsShipColors}{(\link{character}) a Character (i.e. \link{character}) vector of R colour
-specifications used for the per-vessel palette. When \code{NULL} (the default) a
-palette is generated internally by interpolating
-\code{RColorBrewer::brewer.pal(9, "Set1")} over the number of distinct vessels.
-When supplied, the vector is used as-is and is matched POSITIONALLY to the
-sorted vessel identifiers, so it must be at least as long as the number of
-distinct vessels. Any record whose vessel cannot be matched is drawn in grey
-(i.e. \code{"#333333"}).}
+\item{ssTitleLyrCntrlr}{(\link{character}) a String or Text (i.e. \link{character}) value that
+specifies the caption (title) prepended to the Leaflet Layers control
+box via \code{htmlwidgets::onRender()} (default: \code{"SEAFO CA Map Layers"}).
+In the single-species selection it is overridden to
+\code{"SEAFO - Patagonian toothfish"} for \code{lstCodeSPP$TOP[1]} and to
+\code{"SEAFO - Deep-sea red crab"} for \code{lstCodeSPP$YHI[1]}.}
 
-\item{ssVarShipSpeed}{(\link{character}) a String or Text (i.e. \link{character}) value that specifies
-the VMS column carrying the speed over ground (default: \code{"Speed_Corr_kt"}).
-Resolution falls back to \code{"Speed_Num"}, \code{"Speed_kt"}, \code{"Speed (kt)"} and
-\code{"Speed"}; the column is optional. When it cannot be found (and no explicit
-state column exists) every record is treated as "stationary".}
+\item{lsLocControls}{(\link{character}) a String or Text (i.e. \link{character}) value that gives the
+placement of the Leaflet Layers control (default: \code{"left"}). Despite
+the \code{ls} prefix it is a single string and is passed directly to
+\code{position} in \code{leaflet::addLayersControl()}.}
 
-\item{ssLabelVarSpeed}{(\link{character}) a String or Text (i.e. \link{character}) value that specifies
-the caption prepended to the Vessel State control box (default:
-\code{"Vessel State (speed in knots)"}). A trailing colon is appended automatically
-when the label does not already end in one.}
+\item{sbSaveMap}{(\link{logical}) a Boolean value that specifies whether the (otherwise
+compiled) output map is saved (default: \code{FALSE}). The plotting and Layers
+control logic only runs when \code{sbSaveMap = FALSE}; when \code{TRUE} the function
+currently enters an empty branch and adds no layer to \code{coLeafMap}.
+RESERVED: the save step is not implemented yet.}
 
-\item{ssVarShipFlag}{(\link{character}) a String or Text (i.e. \link{character}) value that specifies
-the VMS column holding the vessel flag or nationality (default: \code{"Flag_Anon"}).
-Resolution falls back to \code{"Flag"}, \code{"FLAG"}, \code{"Nationality"}, \code{"Country"} and
-\code{"Flag_State"}; the column is optional. When it cannot be found no Flag control
-is compiled, whatever the value of \code{sbShowShipFlag}. Each distinct value
-becomes one toggleable item; a missing or blank cell is presented as the
-single item \code{"(none)"} so that those records stay reachable.}
+\item{sbSingleMap}{(\link{logical}) a Boolean value intended to select single-map versus
+multiple-map output (default: \code{TRUE}). RESERVED: the argument is not
+referenced anywhere in the function body, so it currently has no effect.}
 
-\item{ssLabelVarShipFlag}{(\link{character}) a String or Text (i.e. \link{character}) value that
-specifies the caption prepended to the Flag control box (default:
-\code{"Vessel Flag"}). A trailing colon is appended automatically when the label does
-not already end in one.}
+\item{ssPlotRate}{an enumerated value from the \code{enShowRTE} enum (i.e. one of \code{"NONE"},
+\code{"CATCH"}, \code{"CPUE"}, \code{"SPEED"}; default: \code{enShowRTE$NONE}) that is intended
+to select the plotted rate. Only \code{"NONE"} is currently implemented: when
+it matches, each group is drawn with \code{leaflet::addCircleMarkers()} (radius
+3.15, fill opacity 1, outline weight 1.75 in black, fill colour from the
+group palette, label = group id). Any other value enters an empty \verb{else}
+branch and adds nothing.}
 
-\item{sbShowShipFlag}{(\link{logical}) a Boolean value that specifies whether the Vessel Flag
-control must be compiled (default: \code{FALSE}). The control is added to the
-top-right corner BETWEEN the Vessel State and the Vessel ID controls, and is
-only compiled when the flag column can also be resolved (see \code{ssVarShipFlag}).
-Its toggle state is live-linked to the Time control (i.e. the MCL).}
+\item{sbShowLabels}{(\link{logical}) a Boolean value that is intended to show the SEAFO area
+labels on the map (default: \code{TRUE}). RESERVED: the argument is only
+referenced in a commented-out block, so it currently has no effect.}
 
-\item{ssVarLATs}{(\link{character}) a String or Text (i.e. \link{character}) value that specifies the
-VMS column holding the latitudes (default: \code{"LAT_DeciDegree"}). The column is
-REQUIRED. Resolution falls back to \code{"Lat_DD"}, \code{"LATs"}, \code{"LAT"}, \code{"LATS"} and
-\code{"Latitudes"}, and the function stops when no such column exists. Records with
-a missing latitude are discarded before plotting.}
+\item{sLabelsFull}{(\link{logical}) a Boolean value that is intended to choose full rather than
+abbreviated SEAFO area labels (default: \code{FALSE}). RESERVED: the argument
+is only referenced in a commented-out block, so it currently has no
+effect. NB: despite the \code{s} prefix it is a logical value.}
 
-\item{ssVarLONs}{(\link{character}) a String or Text (i.e. \link{character}) value that specifies the
-VMS column holding the longitudes (default: \code{"LON_DeciDegree"}). The column is
-REQUIRED. Resolution falls back to \code{"Lon_DD"}, \code{"LONs"}, \code{"LON"}, \code{"LONS"} and
-\code{"Longitudes"}, and the function stops when no such column exists. Records with
-a missing longitude are discarded before plotting.}
+\item{sbShowLyrCntrlr}{(\link{logical}) a Boolean value that specifies whether the Leaflet
+Layers control is attached to the map (default: \code{TRUE}). When \code{TRUE},
+\code{leaflet::addLayersControl()} is called with
+\code{overlayGroups = vsCntrlLYRs_} (the vector of group ids),
+\code{position = lsLocControls} and
+\code{options = layersControlOptions(collapsed = FALSE)}, piped into
+\code{htmlwidgets::onRender()} to prepend the \code{ssTitleLyrCntrlr} caption.
+When \code{FALSE} no Layers control is attached.}
 
-\item{sbPlotOnlyFishingVMS}{(\link{logical}) a Boolean value that specifies whether ONLY the
-stationary records must be drawn (default: \code{FALSE}). When \code{TRUE} the "steaming"
-records are excluded by a static (i.e. un-toggleable) filter: the Steaming
-check-box of the Vessel State control is rendered disabled, dimmed and struck
-through with a cross. When \code{FALSE} all records are drawn and the user may
-toggle either state.}
+\item{sbPrintInfoRF}{(\link{logical}) a Boolean value that tells the function to print the
+full (complete) information block for the custom R function instead of
+plotting (default: \code{FALSE}). When any of \code{sbPrintInfoRF}, \code{sbPrintArgsRF}
+or \code{sbPrintStatusRF} is \code{TRUE}, the plotting code is skipped: the block
+is printed to the console in cyan and a \code{list} is returned. Precedence
+is \code{sbPrintInfoRF}, then \code{sbPrintStatusRF}, then \code{sbPrintArgsRF}.}
 
-\item{ssVarTime}{(\link{character}) a String or Text (i.e. \link{character}) value that specifies the
-VMS column holding the time of each fix (default: \code{"VMS_Time"}). The column is
-REQUIRED. Resolution falls back to \code{"Time_Parsed"}, \code{"Time"}, \code{"TIME"} and
-\code{"TM"}, and the function stops when no such column exists. The value is only
-reported in the hover tooltip.}
+\item{sbPrintArgsRF}{(\link{logical}) a Boolean value that tells the function to print the
+complete list of input arguments (only) for the custom R function
+instead of plotting (default: \code{FALSE}). NB: the printed text is still
+the inherited base-map argument template and does not yet describe
+the arguments of this function.}
 
-\item{ssLabelVarTime}{(\link{character}) a String or Text (i.e. \link{character}) value that is RESERVED
-for a future time caption (default: \code{"VMS Time"}). The Time control box is
-currently captioned with \code{ssLabelVarYear}, so the argument is internalized only
-and does NOT alter the map.}
-
-\item{ssVarDate}{(\link{character}) a String or Text (i.e. \link{character}) value that specifies the
-VMS column holding the date of each fix (default: \code{"VMS_Date"}). The column is
-REQUIRED. Resolution falls back to \code{"Date_Parsed"}, \code{"Date"}, \code{"DATE"} and
-\code{"DT"}, and the function stops when no such column exists. The value is only
-reported in the hover tooltip.}
-
-\item{ssLabelVarDate}{(\link{character}) a String or Text (i.e. \link{character}) value that is RESERVED
-for a future date caption (default: \code{"VMS Date"}). The date is currently
-reported in the hover tooltip as a raw column value, so the argument is
-internalized only and does NOT alter the map.}
+\item{sbPrintStatusRF}{(\link{logical}) a Boolean value that tells the function to print the
+completion status (only) of the custom R function instead of plotting
+(default: \code{FALSE}). NB: the printed status text is still the inherited
+work-in-progress template and does not reflect this function's state.}
 }
 \value{
-A \code{leaflet} \code{htmlwidget} object - i.e. the supplied map (\code{lmMapObj}) with the VMS \verb{<canvas>}
-overlay and its controls attached through \code{htmlwidgets::onRender()}. Because the map is
-handed back, the call may be chained onto the BaseMap builder (i.e.
-\code{maps_dynamic.compile.basemap() |> maps_dynamic.add.layer.points.cpue()}), or the result
-may be stored in an R object for later use (e.g.
-\code{coMap <- maps_dynamic.add.layer.points.cpue(coMap)}).
+The behaviour depends on the three print switches: \if{html}{\out{<br>}}
+\itemize{
+\item when \code{sbPrintInfoRF}, \code{sbPrintArgsRF} and \code{sbPrintStatusRF} are all \code{FALSE} (the default)
+the compiled \code{leaflet} widget is printed to the RStudio Viewer pane with \code{print()}, and
+the function returns the \code{lstDataOUT_} placeholder - i.e. \code{NULL}. The widget is NOT
+returned to the caller; \if{html}{\out{<br>}}
+\item when \code{sbPrintInfoRF = TRUE} it returns \code{list(Info = ..., Status = ..., Args = ...)}
+(the three console text blocks); \if{html}{\out{<br>}}
+\item when \code{sbPrintStatusRF = TRUE} (and \code{sbPrintInfoRF = FALSE}) it returns
+\code{list(Status = ...)}; \if{html}{\out{<br>}}
+\item when \code{sbPrintArgsRF = TRUE} (and the other two are \code{FALSE}) it returns \code{list(Args = ...)}.
+}
 }
 \description{
-A Helper Function that overlays the South East Atlantic Fisheries Organisation (SEAFO) Vessel
-Monitoring System (VMS) records on an \if{html}{\out{<already compiled>}} interactive \code{leaflet} BaseMap (i.e.
-one returned by \code{\link[=maps_dynamic.compile.basemap]{maps_dynamic.compile.basemap()}}). The position fixes are painted by a
-single HTML \verb{<canvas>} overlay rather than by one Leaflet layer per record, so very large
-tracks (i.e. hundreds of thousands of fixes) render smoothly. Up to five purpose-built controls
-are attached to the map so that the user can show/hide the points by Time (i.e. VMS Year), by
-Month, by Vessel State (i.e. steaming versus stationary), by Vessel Flag and by Vessel ID, each
-annotated with a live record count. The Time control is the MASTER CONTROL LAYER (MCL): the
-toggle state and the counts of every other control are live-linked to the years that are
-currently active. This function was created to support the routine data-analysis work conducted
-by the Scientific Committee (SC) of the SEAFO, but may also be used as a quick "situational
-awareness" overlay in other (3rd Party) R libraries and custom R functions - as long as the
-\code{SEAFO} library is linked (i.e. previously installed and/or specified as a library dependency).
+A Work-in-Progress (WIP) SEAFO Maps Function that overlays a set of georeferenced
+catch-effort (CPUE / GPS) records, read from a CSV file, on an \if{html}{\out{<already compiled>}} interactive
+\code{leaflet} BaseMap (i.e. one returned by \code{\link[=maps_dynamic.compile.basemap]{maps_dynamic.compile.basemap()}}). The records
+are filtered to a single species, split into one \code{leaflet} overlay group per level of a
+chosen grouping column (by default \code{Year}), and drawn as coloured circle markers (or as
+hexagonal bins when \code{sbShowHexGrid = TRUE}). A Layers control listing the overlay groups -
+captioned with \code{ssTitleLyrCntrlr} - is attached when \code{sbShowLyrCntrlr = TRUE}, and the compiled
+widget is printed to the RStudio Viewer pane. \if{html}{\out{<br>}} \if{html}{\out{<br>}}
+
+NB: the function is still being built. Several of its arguments are accepted for future
+compatibility but are not yet consumed by the body (see the \emph{Work-in-progress status}
+section of \verb{@details}); the documentation below records the behaviour of the code as it
+currently stands.
 }
 \details{
-\subsection{VMS data & column resolution}{
+\subsection{Work-in-progress status}{
 
-Every column is addressed by NAME. Each \verb{ssVar*} argument is resolved in three passes: an exact
-match, then a case-insensitive match, then a fixed list of common aliases. A 1-based column
-index supplied as text (i.e. \code{"3"}) is also accepted. Latitude, longitude, date, time, year and
-vessel identifier are mandatory; speed, heading, month and flag are optional and degrade
-gracefully when absent. Rows with a missing latitude or longitude are discarded, and the
-function stops with an informative error when no usable row remains.
-}
-
-\subsection{Rendering model}{
-
-The fixes are NOT created as individual Leaflet layers. Instead the whole frame is serialised
-to JSON (i.e. \code{jsonlite::toJSON()}) and embedded in a JavaScript closure that is attached to
-the widget with \code{htmlwidgets::onRender()}. A single \verb{<canvas>} element (i.e. a custom \code{L.Layer}
-subclass) then paints every visible record, culled to the current viewport and redrawn on
-\code{moveend}, \code{zoomend} and \code{resize}. This keeps the widget responsive for tracks of hundreds of
-thousands of fixes.
-}
-
-\subsection{Vessel States}{
-
-Each record is classified as either "steaming" or "stationary". An explicit state carried in
-the speed column (i.e. text such as "steaming", "moving", "stationary" or "fishing") takes
-precedence; otherwise the numeric speed is compared with \code{snSpeedSplit}. "Steaming" records are
-drawn as triangles oriented along \code{ssVarShipCourse}, while "stationary" records are drawn as
-filled circles.
-}
-
-\subsection{Controls}{
-
-Up to five check-box controls are appended to the map, each with a live \code{(n: ...)} count. The
-Time, Month, Flag and Vessel ID controls also carry a "Toggle ALL" master switch:
+The function is under active development and several code paths are stubbed out or
+commented out. In summary: \if{html}{\out{<br>}}
 \itemize{
-\item \strong{Time} (i.e. \code{ssVarYear}) - top-left, top-most, a master switch plus one check-box per
-year. This is the \strong{MASTER CONTROL LAYER (MCL)}; it is compiled when
-\code{sbShowToggleYear = TRUE};
-\item \strong{Month} (i.e. \code{ssVarMonth}) - top-left, directly UNDER the Time control, a master switch
-plus one check-box per month. It is compiled only when \code{sbShowToggleMonth = TRUE} and the
-month column can be resolved;
-\item \strong{Vessel State} (i.e. \code{ssVarShipSpeed}) - top-right, one check-box for "Steaming" and one
-for "Stationary" (no master switch), together with the \code{snSpeedSplit} legend;
-\item \strong{Vessel Flag} (i.e. \code{ssVarShipFlag}) - top-right, BETWEEN Vessel State and Vessel ID, a
-master switch plus one check-box per flag. It is compiled only when
-\code{sbShowShipFlag = TRUE} and the flag column can be resolved;
-\item \strong{Vessel ID} (i.e. \code{ssVarShipIDs}) - top-right, bottom-most, a master switch plus one
-check-box per vessel, prefixed with that vessel's colour swatch.
+\item \strong{Active} - \code{coLeafMap}, \code{ssFileGPS}, \code{ssPathData}, \code{ssVarY}, \code{ssVarLAT}, \code{ssVarLON},
+\code{vsPlotSPP}, \code{ssGroupBy}, \code{ssTitleLyrCntrlr}, \code{lsLocControls}, \code{sbShowLyrCntrlr},
+\code{sbPrintInfoRF}, \code{sbPrintArgsRF}, \code{sbPrintStatusRF}; \if{html}{\out{<br>}}
+\item \strong{Partially active} - \code{vsGroupBySelect} (only \code{"NONE"}), \code{sbShowHexGrid} (single-species
+branch only, aggregation hard-coded to \code{"max"}), \code{sbSaveMap} (only \code{FALSE} plots),
+\code{ssPlotRate} (only \code{enShowRTE$NONE} draws markers); \if{html}{\out{<br>}}
+\item \strong{RESERVED / no-op} - \code{enModeHexAggr}, \code{enTypeGPS}, \code{sbSingleMap}, \code{sbShowLabels},
+\code{sLabelsFull}.
 }
 }
 
-\subsection{Master Control Layer live-linkage}{
-
-The Time control is the MCL, and every other control is live-linked to it in two directions:
-\itemize{
-\item \strong{Toggle state (master to slaves)} - whenever a year check-box (or the Time master switch)
-changes, the Month, Flag and Vessel ID check-boxes are re-ticked so that only the months,
-flags and vessels actually recorded in the selected years remain active;
-\item \strong{Statistics (cross-filtering)} - every control reports each item's \code{(n: ...)} count against
-the current selection of all the OTHER controls, so switching a year re-computes the Month,
-Flag, State and Vessel ID counts at once. The single exception is the Time control itself,
-which ignores the Month, Flag and Vessel ID controls because those merely mirror its own year
-selection; counting through them would be circular and would drive an unticked year's count
-to zero. The Time counts therefore stay meaningful (i.e. they show what re-ticking that year
-would reveal), and they still respond to the Vessel State control.
+\subsection{Execution flow}{
+\enumerate{
+\item \strong{Print bypass} - when any \code{sbPrint*RF} switch is \code{TRUE}, the inherited
+information/status/arguments templates are printed and a list is returned (see
+\verb{@returns}); no map work or argument check is performed.
+\item \strong{Argument checks} - in the plotting path \code{coLeafMap} and \code{ssFileGPS} may not be \code{NULL}
+(informative \code{stop()} with a red console message); a \code{NULL} \code{ssPathData} falls back to
+\code{"./02. Map Inputs/01. GPS Data/"} with blue and yellow notes.
+\item \strong{Data import} - the CSV file is read with
+\code{utils::read.csv(file.path(ssPathData, ssFileGPS))}.
+\item \strong{Species selection} - inside the \code{sbSaveMap = FALSE} and \code{vsGroupBySelect = "NONE"}
+path, when \code{vsPlotSPP[1]} differs from \code{lstCodeSPP$ALL[1]} the data are subset on
+\code{SP_Scientific_Name == vsPlotSPP[1]}; otherwise only the "ALL" console message is
+printed.
+\item \strong{Group layers} - the selected records are split by the unique levels of
+\code{ssGroupBy}; within each level the rows are ordered by \code{ssVarLAT} (descending) and
+then \code{ssVarLON} (ascending). Each group is added with
+\code{leaflet::addCircleMarkers()} (when \code{ssPlotRate == enShowRTE$NONE}) under id
+\code{"<vsPlotSPP[3]> - <level>"} and coloured from \code{hcl.colors(n, palette = "viridis")}.
+\item \strong{Hex-bin layer} - when \code{sbShowHexGrid = TRUE} a hex-bin summary is also added with
+\code{leaflethex::addHexbin()} (see \verb{@param sbShowHexGrid}).
+\item \strong{Layers control and output} - when \code{sbShowLyrCntrlr = TRUE} the control is attached
+with its caption; the widget is then printed to the Viewer pane.
+}
 }
 
-A control whose items are ALL checked imposes no constraint, and a control with NO item checked
-hides every record. When \code{sbShowToggleYear = FALSE} the MCL is absent: the Year filter is not
-applied and the remaining controls act independently of one another.
+\subsection{Column-name resolution}{
 
-The controls are rendered as native DOM elements and do NOT overwrite any existing Leaflet
-layer control, so the map returned by \code{\link[=maps_dynamic.compile.basemap]{maps_dynamic.compile.basemap()}} keeps its own
-control box.
+Unlike the VMS sibling function, this function does NO alias resolution for the data
+columns: \code{ssVarLAT}, \code{ssVarLON}, \code{ssVarY}, \code{ssGroupBy} and (in the species subset)
+\code{SP_Scientific_Name} are matched literally against the column names of the CSV file.
 }
 
-\subsection{Tooltip}{
+\subsection{External constants}{
 
-Hovering near a record (i.e. within 15 pixels) pops up a custom DOM tooltip reporting the
-Vessel ID, the Date-Time, the Speed (in knots) and the Heading (in degrees). A 0.05-degree
-spatial grid index keeps the proximity search cheap, and Leaflet's own tooltip pane is hidden
-while the custom tooltip is visible so that the two never overlap.
-}
-
-\subsection{Console feedback}{
-
-The function prints a START banner, the number of records it is about to plot (i.e.
-"Plotting N VMS points (records) ...") and a STOP banner carrying the elapsed run-time, then
-plays an audible completion cue (i.e. \code{beepr::beep(2)}). The console banners are colourised
-with \code{crayon}, and the per-vessel palette is generated with \code{RColorBrewer}; both packages are
-used internally and must therefore be installed (i.e. they are not exposed as arguments).
+The defaults reference the \code{lstCodeSPP}, \code{lstGroupBY}, \code{enTypeGPS}, \code{enModeHexAGGR} and
+\code{enShowRTE} objects (the \verb{en*} objects are created with
+\code{\link[=code_enums.create.renv.enum]{code_enums.create.renv.enum()}}). These helper objects are currently staged in
+\verb{WIP/00_Helpers/rCodeDEMO.R} rather than shipped under \verb{R/} or \verb{data/}, so the
+package namespace cannot resolve them yet.
 }
 }
 \examples{
 \dontrun{
-### Add the demonstration VMS tracks to the DEFAULT SEAFO BaseMap ...
-library(SEAFO)   # <- Ensures the `SEAFO` library is <already> installed locally.
+### Print the inherited function information (no map needed) ...
+SEAFO::maps_dynamic.add.layer.points.cpue(sbPrintInfoRF = TRUE)
 
+
+### Add records to a compiled base map. The CSV file must carry the species column
+### 'SP_Scientific_Name' plus 'Start_Set_Latitude' and 'Start_Set_Longitude' ...
 coMap <- SEAFO::maps_dynamic.compile.basemap()
-coMap <- SEAFO::maps_dynamic.add.layer.points.cpue(lmMapObj = coMap)
-coMap            # <- Renders the BaseMap + the VMS overlay in the Viewer pane !!!
-
-
-### Compile & overlay in one go, with ALL five controls (Year drives the rest) ...
-SEAFO::maps_dynamic.compile.basemap() |>
-  SEAFO::maps_dynamic.add.layer.points.cpue(
-    sbShowToggleYear  = TRUE,    # <- MASTER CONTROL LAYER (top-left) ...
-    sbShowToggleMonth = TRUE,    # <- Month CL, directly under the Year CL ...
-    sbShowShipFlag    = TRUE     # <- Flag CL, between Vessel State and Vessel ID ...
-  )
-
-
-### Compile & overlay in one go, showing ONLY the stationary (fishing) records ...
-SEAFO::maps_dynamic.compile.basemap() |>
-  SEAFO::maps_dynamic.add.layer.points.cpue(sbPlotOnlyFishingVMS = TRUE)
-
-
-### Plot your own VMS frame, with custom vessel colours & column names ...
 SEAFO::maps_dynamic.add.layer.points.cpue(
-  lmMapObj       = SEAFO::maps_dynamic.compile.basemap(snMapSRC = 1),
-  dfVMS          = myVMS,                      # <- Your own VMS data frame ...
-  ssVarLATs      = "Lat_DD",                   # <- Column holding the latitudes ...
-  ssVarLONs      = "Lon_DD",                   # <- Column holding the longitudes ...
-  ssVarShipIDs   = "Vessel_Name",              # <- Column holding the vessel IDs ...
-  ssVarShipSpeed = "Speed_Num",                # <- Column holding the speed (knots) ...
-  ssVarMonth     = "Month",                    # <- Column holding the months ...
-  ssVarShipFlag  = "Flag",                     # <- Column holding the flags ...
-  snSpeedSplit   = 3.0,                        # <- Fishing / steaming threshold ...
-  vsShipColors   = c("#1B9E77", "#D95F02", "#7570B3")
+  coLeafMap   = coMap,
+  ssFileGPS  = "myCPUE.csv",
+  ssPathData = "data",
+  vsPlotSPP = c("Chaceon erytheiae", "Deep-sea red crab", "YHI")   # <- species selection ...
+)
+
+
+### Group the points by month instead of the default Year ...
+SEAFO::maps_dynamic.add.layer.points.cpue(
+  coLeafMap  = coMap,
+  ssFileGPS = "myCPUE.csv",
+  ssGroupBy = "Month"
 )
 }
 

@@ -1,287 +1,239 @@
 #? ### ### ### ### ### ### ###
-#' @title Add a VMS Points Layer to a SEAFO Leaflet BaseMap
+#' @title Add a CPUE Points Layer to a SEAFO Leaflet BaseMap
 #' @name maps_dynamic.add.layer.points.cpue
 #' @family MAPS Functions (SEAFO)
 #'
 #'
 #' @description
-#' A Helper Function that overlays the South East Atlantic Fisheries Organisation (SEAFO) Vessel
-#' Monitoring System (VMS) records on an <already compiled> interactive `leaflet` BaseMap (i.e.
-#' one returned by [SEAFO::maps_dynamic.compile.basemap()]). The position fixes are painted by a
-#' single HTML `<canvas>` overlay rather than by one Leaflet layer per record, so very large
-#' tracks (i.e. hundreds of thousands of fixes) render smoothly. Up to five purpose-built controls
-#' are attached to the map so that the user can show/hide the points by Time (i.e. VMS Year), by
-#' Month, by Vessel State (i.e. steaming versus stationary), by Vessel Flag and by Vessel ID, each
-#' annotated with a live record count. The Time control is the MASTER CONTROL LAYER (MCL): the
-#' toggle state and the counts of every other control are live-linked to the years that are
-#' currently active. This function was created to support the routine data-analysis work conducted
-#' by the Scientific Committee (SC) of the SEAFO, but may also be used as a quick "situational
-#' awareness" overlay in other (3rd Party) R libraries and custom R functions - as long as the
-#' `SEAFO` library is linked (i.e. previously installed and/or specified as a library dependency).
+#' A Work-in-Progress (WIP) SEAFO Maps Function that overlays a set of georeferenced
+#' catch-effort (CPUE / GPS) records, read from a CSV file, on an <already compiled> interactive
+#' `leaflet` BaseMap (i.e. one returned by [SEAFO::maps_dynamic.compile.basemap()]). The records
+#' are filtered to a single species, split into one `leaflet` overlay group per level of a
+#' chosen grouping column (by default `Year`), and drawn as coloured circle markers (or as
+#' hexagonal bins when `sbShowHexGrid = TRUE`). A Layers control listing the overlay groups -
+#' captioned with `ssTitleLyrCntrlr` - is attached when `sbShowLyrCntrlr = TRUE`, and the compiled
+#' widget is printed to the RStudio Viewer pane. <br> <br>
+#'
+#' NB: the function is still being built. Several of its arguments are accepted for future
+#' compatibility but are not yet consumed by the body (see the *Work-in-progress status*
+#' section of `@details`); the documentation below records the behaviour of the code as it
+#' currently stands.
 #'
 #'
-#' @param lmMapObj ([leaflet]) a `leaflet` map object (i.e. an `htmlwidget`) to which the VMS
-#'                points layer must be added. The map is modified in place and handed back, so
-#'                the argument may NOT be `NULL` (the function stops with an informative error
-#'                when it is). Typically this is the widget returned by
-#'                [SEAFO::maps_dynamic.compile.basemap()].
-#' @param dfVMS ([data.frame]) a Data Frame holding the VMS records (i.e. one row per position
-#'              fix). When `NULL` (the default) the demonstration data set that ships with the
-#'              package is read from `./data/dfSEAFO_GPS_CPUE.csv`. NB: that path is RELATIVE, so
-#'              the function expects to be run from the R Project (i.e. package source) root -
-#'              i.e. the directory that holds the `data/` folder. The frame must carry the
-#'              coordinate, date-time, year and vessel-identifier columns, plus (optionally) the
-#'              speed, the heading and an explicit steaming/stationary state (see the `ssVar*`
-#'              arguments).
-#' @param snSpeedSplit ([numeric]) a Numeric (i.e. [numeric]) value that specifies the speed
-#'                threshold (in knots) that separates the two Vessel States (default: `1.15`).
-#'                A record at or above the threshold is treated as "steaming" and is drawn as a
-#'                triangle pointing along its heading; a record below it is treated as
-#'                "stationary" and is drawn as a dot. The threshold is bypassed when the speed
-#'                column carries an explicit state (i.e. text such as "steaming" or
-#'                "stationary", or a column name containing "state", "status" or "condition").
-#' @param ssVarShipCourse ([character]) a String or Text (i.e. [character]) value that specifies
-#'                the VMS column holding the vessel heading (i.e. course over ground in degrees;
-#'                default: `"CO"`). The heading orients the "steaming" triangles and is reported
-#'                in the hover tooltip. Resolution falls back to `"Ships_CRS"`, `"Ship_Crs"` and
-#'                `"Course (degrees)"`; the column is optional, so when it cannot be found every
-#'                triangle simply points due North.
-#' @param ssVarYear ([character]) a String or Text (i.e. [character]) value that specifies the
-#'                VMS column used as the Time selector (i.e. the per-year check-boxes; default:
-#'                `"VMS_Year"`). The column is REQUIRED. Resolution falls back to
-#'                `"Year_Parsed"`, `"Year"` and `"YEAR"`, and the function stops when no such
-#'                column exists. Each distinct (i.e. non-`NA`) value becomes one toggleable item
-#'                in the Time control.
-#' @param ssLabelVarYear ([character]) a String or Text (i.e. [character]) value that specifies
-#'                the caption prepended to the Time control box (default: `"VMS Years"`). A
-#'                trailing colon is appended automatically when the label does not already end
-#'                in one.
-#' @param sbShowToggleYear ([logical]) a Boolean value that specifies whether the Time control -
-#'                i.e. the per-year check-boxes, which act as the MASTER CONTROL LAYER (MCL) -
-#'                must be compiled (default: `TRUE`). When `TRUE` the control is the top-most
-#'                control of the top-left corner and drives the toggle state of the Month, Flag
-#'                and Vessel ID controls (see the *Controls* section of `@details`). When
-#'                `FALSE` the control is omitted altogether, the Year filter is not applied and
-#'                the remaining controls act independently of one another.
-#' @param ssVarMonth ([character]) a String or Text (i.e. [character]) value that specifies the
-#'                VMS column that drives the per-month selector (default: `"VMS_Month"`).
-#'                Resolution falls back to `"Month_Parsed"`, `"Month"`, `"MONTH"`, `"MON"` and
-#'                `"Mon"`; the column is optional. When it cannot be found no Month control is
-#'                compiled, whatever the value of `sbShowToggleMonth`. Each distinct value
-#'                becomes one toggleable item; a missing or blank cell is presented as the
-#'                single item `"(none)"` so that those records stay reachable. Month names are
-#'                ordered calendar-wise, numeric months numerically.
-#' @param ssLabelVarMonth ([character]) a String or Text (i.e. [character]) value that specifies
-#'                the caption prepended to the Month control box (default: `"VMS Month"`). A
-#'                trailing colon is appended automatically when the label does not already end
-#'                in one.
-#' @param sbShowToggleMonth ([logical]) a Boolean value that specifies whether the Month
-#'                control must be compiled (default: `FALSE`). The control is added to the
-#'                top-left corner BELOW the Time control, and is only compiled when the month
-#'                column can also be resolved (see `ssVarMonth`). Its toggle state is
-#'                live-linked to the Time control (i.e. the MCL).
-#' @param ssVarShipIDs ([character]) a String or Text (i.e. [character]) value that specifies
-#'                the VMS column holding the vessel identifier (default: `"Ship_Name_Anon"`).
-#'                The column is REQUIRED. Resolution falls back to `"Vessel_Name"`, `"Name"` and
-#'                `"Registry_number_IR"`, and the function stops when no such column exists.
-#'                Each distinct (i.e. non-`NA`) value becomes one toggleable item in the Vessel
-#'                ID control, and the same values drive the per-vessel colour palette.
-#' @param ssLabelVarShipIDs ([character]) a String or Text (i.e. [character]) value that
-#'                specifies the caption prepended to the Vessel ID control box (default:
-#'                `"Vessel ID"`). A trailing colon is appended automatically when the label does
-#'                not already end in one.
-#' @param vsShipColors ([character]) a Character (i.e. [character]) vector of R colour
-#'                specifications used for the per-vessel palette. When `NULL` (the default) a
-#'                palette is generated internally by interpolating
-#'                `RColorBrewer::brewer.pal(9, "Set1")` over the number of distinct vessels.
-#'                When supplied, the vector is used as-is and is matched POSITIONALLY to the
-#'                sorted vessel identifiers, so it must be at least as long as the number of
-#'                distinct vessels. Any record whose vessel cannot be matched is drawn in grey
-#'                (i.e. `"#333333"`).
-#' @param ssVarShipSpeed ([character]) a String or Text (i.e. [character]) value that specifies
-#'                the VMS column carrying the speed over ground (default: `"Speed_Corr_kt"`).
-#'                Resolution falls back to `"Speed_Num"`, `"Speed_kt"`, `"Speed (kt)"` and
-#'                `"Speed"`; the column is optional. When it cannot be found (and no explicit
-#'                state column exists) every record is treated as "stationary".
-#' @param ssLabelVarSpeed ([character]) a String or Text (i.e. [character]) value that specifies
-#'                the caption prepended to the Vessel State control box (default:
-#'                `"Vessel State (speed in knots)"`). A trailing colon is appended automatically
-#'                when the label does not already end in one.
-#' @param ssVarShipFlag ([character]) a String or Text (i.e. [character]) value that specifies
-#'                the VMS column holding the vessel flag or nationality (default: `"Flag_Anon"`).
-#'                Resolution falls back to `"Flag"`, `"FLAG"`, `"Nationality"`, `"Country"` and
-#'                `"Flag_State"`; the column is optional. When it cannot be found no Flag control
-#'                is compiled, whatever the value of `sbShowShipFlag`. Each distinct value
-#'                becomes one toggleable item; a missing or blank cell is presented as the
-#'                single item `"(none)"` so that those records stay reachable.
-#' @param ssLabelVarShipFlag ([character]) a String or Text (i.e. [character]) value that
-#'                specifies the caption prepended to the Flag control box (default:
-#'                `"Vessel Flag"`). A trailing colon is appended automatically when the label does
-#'                not already end in one.
-#' @param sbShowShipFlag ([logical]) a Boolean value that specifies whether the Vessel Flag
-#'                control must be compiled (default: `FALSE`). The control is added to the
-#'                top-right corner BETWEEN the Vessel State and the Vessel ID controls, and is
-#'                only compiled when the flag column can also be resolved (see `ssVarShipFlag`).
-#'                Its toggle state is live-linked to the Time control (i.e. the MCL).
-#' @param ssVarLATs ([character]) a String or Text (i.e. [character]) value that specifies the
-#'                VMS column holding the latitudes (default: `"LAT_DeciDegree"`). The column is
-#'                REQUIRED. Resolution falls back to `"Lat_DD"`, `"LATs"`, `"LAT"`, `"LATS"` and
-#'                `"Latitudes"`, and the function stops when no such column exists. Records with
-#'                a missing latitude are discarded before plotting.
-#' @param ssVarLONs ([character]) a String or Text (i.e. [character]) value that specifies the
-#'                VMS column holding the longitudes (default: `"LON_DeciDegree"`). The column is
-#'                REQUIRED. Resolution falls back to `"Lon_DD"`, `"LONs"`, `"LON"`, `"LONS"` and
-#'                `"Longitudes"`, and the function stops when no such column exists. Records with
-#'                a missing longitude are discarded before plotting.
-#' @param sbPlotOnlyFishingVMS ([logical]) a Boolean value that specifies whether ONLY the
-#'                stationary records must be drawn (default: `FALSE`). When `TRUE` the "steaming"
-#'                records are excluded by a static (i.e. un-toggleable) filter: the Steaming
-#'                check-box of the Vessel State control is rendered disabled, dimmed and struck
-#'                through with a cross. When `FALSE` all records are drawn and the user may
-#'                toggle either state.
-#' @param ssVarTime ([character]) a String or Text (i.e. [character]) value that specifies the
-#'                VMS column holding the time of each fix (default: `"VMS_Time"`). The column is
-#'                REQUIRED. Resolution falls back to `"Time_Parsed"`, `"Time"`, `"TIME"` and
-#'                `"TM"`, and the function stops when no such column exists. The value is only
-#'                reported in the hover tooltip.
-#' @param ssLabelVarTime ([character]) a String or Text (i.e. [character]) value that is RESERVED
-#'                for a future time caption (default: `"VMS Time"`). The Time control box is
-#'                currently captioned with `ssLabelVarYear`, so the argument is internalized only
-#'                and does NOT alter the map.
-#' @param ssVarDate ([character]) a String or Text (i.e. [character]) value that specifies the
-#'                VMS column holding the date of each fix (default: `"VMS_Date"`). The column is
-#'                REQUIRED. Resolution falls back to `"Date_Parsed"`, `"Date"`, `"DATE"` and
-#'                `"DT"`, and the function stops when no such column exists. The value is only
-#'                reported in the hover tooltip.
-#' @param ssLabelVarDate ([character]) a String or Text (i.e. [character]) value that is RESERVED
-#'                for a future date caption (default: `"VMS Date"`). The date is currently
-#'                reported in the hover tooltip as a raw column value, so the argument is
-#'                internalized only and does NOT alter the map.
+#' @param coLeafMap ([leaflet]) a `leaflet` map object (i.e. an `htmlwidget`) to which the points
+#'                layer must be added. In the plotting path the argument may NOT be `NULL`: the
+#'                function stops with an informative error (`stop()`) when it is (default:
+#'                `NULL`). Typically the widget returned by
+#'                [SEAFO::maps_dynamic.compile.basemap()]. NB: the modified widget is printed
+#'                to the Viewer pane, not returned (see `@returns`).
+#' @param ssFileGPS ([character]) a String or Text (i.e. [character]) value that specifies the
+#'                 file name of the CSV data file holding the records (default: `NULL`). In
+#'                 the plotting path the argument may NOT be `NULL`: the function stops with
+#'                 an informative error when it is. The file is read with `utils::read.csv()`
+#'                 from `file.path(ssPathData, ssFileGPS)`.
+#' @param ssPathData ([character]) a String or Text (i.e. [character]) value that specifies the
+#'                 directory (folder) in which `ssFileGPS` is located. When `NULL` (the
+#'                 default) the function sets it to `"./02. Map Inputs/01. GPS Data/"` and
+#'                 reports the fallback with blue and yellow console notes.
+#' @param ssVarY ([character]) a String or Text (i.e. [character]) value that specifies the
+#'              numeric column of the records used by the hex-bin branch - i.e. the value
+#'              summarised as `HexVal` and passed to `leaflethex::addHexbin(colorvar = ...)`
+#'              (default: `"Total_Catch_Weight_kg"`). It is only read when `sbShowHexGrid = TRUE`
+#'              and a single-species selection is plotted (see `vsPlotSPP`); the circle-marker
+#'              branch does not use it.
+#' @param ssVarLAT ([character]) a String or Text (i.e. [character]) value that specifies the
+#'                column holding the latitude of each record (default: `"Start_Set_Latitude"`).
+#'                It is read with `as.numeric()` and drives the vertical position of the
+#'                markers (and the `lat` column of the hex-bin frame). The column name is
+#'                matched literally (no alias resolution).
+#' @param ssVarLON ([character]) a String or Text (i.e. [character]) value that specifies the
+#'                column holding the longitude of each record (default:
+#'                `"Start_Set_Longitude"`). It is read with `as.numeric()` and drives the
+#'                horizontal position of the markers (and the `lng` column of the hex-bin
+#'                frame). The column name is matched literally (no alias resolution).
+#' @param vsGroupBySelect ([character]) a String or Text (i.e. [character]) value that selects
+#'                       how the grouping records are filtered before plotting. Only
+#'                       `"NONE"` (the default) is currently implemented: the complete data
+#'                       frame is used and no grouping filter is applied. Any other value
+#'                       enters an empty branch and adds nothing to the map.
+#' @param enModeHexAggr an enumerated value from the `enModeHexAGGR` enum (i.e. one of
+#'                     `"COUNT"`, `"SUM"`, `"MAX"`, `"MIN"`, `"MEAN"`, `"MEDIAN"`; default:
+#'                     `enModeHexAGGR$SUM`) that is intended to choose the hex-bin aggregation
+#'                     function. RESERVED: the argument is currently NOT consumed - the body
+#'                     hard-codes `"max"` (and the intended `switch()` is commented out).
+#' @param sbShowHexGrid ([logical]) a Boolean value that specifies whether, in addition to the
+#'                    circle markers, the selected records are summarised into hexagonal bins
+#'                    with `leaflethex::addHexbin()` (default: `FALSE`). The branch only runs
+#'                    inside the single-species selection (see `vsPlotSPP`): it computes
+#'                    `HexVal` (the `ssVarY` value as a percentage of its total, printed row by
+#'                    row), sets `lat`/`lng`, and adds the hexbin layer (radius 28, opacity
+#'                    0.28, `uniformSize = TRUE`, red-to-green colour ramp, aggregation
+#'                    hard-coded to `"max"`).
+#' @param enTypeGPS an enumerated value from the `enTypeGPS` enum (i.e. one of `"BOTH"`,
+#'                  `"CATCH"`, `"VMS"`; default: `enTypeGPS$CATCH`) that is intended to select
+#'                  which GPS record type is plotted. RESERVED: the argument is currently NOT
+#'                  consumed - every `enTypeGPS` branch in the body is commented out.
+#' @param vsPlotSPP ([character]) a Character (i.e. [character]) vector describing the species
+#'                  selection, taken from the `lstCodeSPP` list of key-species codes (default:
+#'                  `lstCodeSPP$YHI`, i.e. `"Chaceon erytheiae"`, `"Deep-sea red crab"` and
+#'                  `"YHI"`). Only the first and third elements are read: `vsPlotSPP[1]` is
+#'                  compared with `lstCodeSPP$ALL[1]` (`"All Spp."`); when it differs the
+#'                  records are subset on the literal column `SP_Scientific_Name` matched to
+#'                  `vsPlotSPP[1]` - so that column must exist in the data - and the third
+#'                  element `vsPlotSPP[3]` is used as the prefix of each overlay group id
+#'                  (`"<vsPlotSPP[3]> - <level>"`). For `lstCodeSPP$TOP[1]` and
+#'                  `lstCodeSPP$YHI[1]` the control caption is overridden (see
+#'                  `ssTitleLyrCntrlr`). When `vsPlotSPP[1] == lstCodeSPP$ALL[1]` only an
+#'                  "ALL" console message is printed and no points are added.
+#' @param ssGroupBy ([character]) a String or Text (i.e. [character]) value that names the
+#'                 column used to split the selected records into overlay groups (default:
+#'                 `lstGroupBY$YEAR`, i.e. `"Year"`). One `leaflet` overlay group is created
+#'                 per unique level of that column (ordered decreasing), each with its own
+#'                 colour taken from `hcl.colors()` (`palette = "viridis"`). The `lstGroupBY`
+#'                 list also offers `AREA = "SEAFO_Div"`, `MONTH = "Month"`,
+#'                 `VESSEL = "VesselName"` and `SPECIES = "SP_Scientific_Name"`. The column
+#'                 must exist in the input data.
+#' @param ssTitleLyrCntrlr ([character]) a String or Text (i.e. [character]) value that
+#'                        specifies the caption (title) prepended to the Leaflet Layers control
+#'                        box via `htmlwidgets::onRender()` (default: `"SEAFO CA Map Layers"`).
+#'                        In the single-species selection it is overridden to
+#'                        `"SEAFO - Patagonian toothfish"` for `lstCodeSPP$TOP[1]` and to
+#'                        `"SEAFO - Deep-sea red crab"` for `lstCodeSPP$YHI[1]`.
+#' @param lsLocControls ([character]) a String or Text (i.e. [character]) value that gives the
+#'                       placement of the Leaflet Layers control (default: `"left"`). Despite
+#'                       the `ls` prefix it is a single string and is passed directly to
+#'                       `position` in `leaflet::addLayersControl()`.
+#' @param sbSaveMap ([logical]) a Boolean value that specifies whether the (otherwise
+#'                 compiled) output map is saved (default: `FALSE`). The plotting and Layers
+#'                 control logic only runs when `sbSaveMap = FALSE`; when `TRUE` the function
+#'                 currently enters an empty branch and adds no layer to `coLeafMap`.
+#'                 RESERVED: the save step is not implemented yet.
+#' @param sbSingleMap ([logical]) a Boolean value intended to select single-map versus
+#'                  multiple-map output (default: `TRUE`). RESERVED: the argument is not
+#'                  referenced anywhere in the function body, so it currently has no effect.
+#' @param ssPlotRate an enumerated value from the `enShowRTE` enum (i.e. one of `"NONE"`,
+#'                  `"CATCH"`, `"CPUE"`, `"SPEED"`; default: `enShowRTE$NONE`) that is intended
+#'                  to select the plotted rate. Only `"NONE"` is currently implemented: when
+#'                  it matches, each group is drawn with `leaflet::addCircleMarkers()` (radius
+#'                  3.15, fill opacity 1, outline weight 1.75 in black, fill colour from the
+#'                  group palette, label = group id). Any other value enters an empty `else`
+#'                  branch and adds nothing.
+#' @param sbShowLabels ([logical]) a Boolean value that is intended to show the SEAFO area
+#'                    labels on the map (default: `TRUE`). RESERVED: the argument is only
+#'                    referenced in a commented-out block, so it currently has no effect.
+#' @param sLabelsFull ([logical]) a Boolean value that is intended to choose full rather than
+#'                   abbreviated SEAFO area labels (default: `FALSE`). RESERVED: the argument
+#'                   is only referenced in a commented-out block, so it currently has no
+#'                   effect. NB: despite the `s` prefix it is a logical value.
+#' @param sbShowLyrCntrlr ([logical]) a Boolean value that specifies whether the Leaflet
+#'                      Layers control is attached to the map (default: `TRUE`). When `TRUE`,
+#'                      `leaflet::addLayersControl()` is called with
+#'                      `overlayGroups = vsCntrlLYRs_` (the vector of group ids),
+#'                      `position = lsLocControls` and
+#'                      `options = layersControlOptions(collapsed = FALSE)`, piped into
+#'                      `htmlwidgets::onRender()` to prepend the `ssTitleLyrCntrlr` caption.
+#'                      When `FALSE` no Layers control is attached.
+#' @param sbPrintInfoRF ([logical]) a Boolean value that tells the function to print the
+#'                    full (complete) information block for the custom R function instead of
+#'                    plotting (default: `FALSE`). When any of `sbPrintInfoRF`, `sbPrintArgsRF`
+#'                    or `sbPrintStatusRF` is `TRUE`, the plotting code is skipped: the block
+#'                    is printed to the console in cyan and a `list` is returned. Precedence
+#'                    is `sbPrintInfoRF`, then `sbPrintStatusRF`, then `sbPrintArgsRF`.
+#' @param sbPrintArgsRF ([logical]) a Boolean value that tells the function to print the
+#'                     complete list of input arguments (only) for the custom R function
+#'                     instead of plotting (default: `FALSE`). NB: the printed text is still
+#'                     the inherited base-map argument template and does not yet describe
+#'                     the arguments of this function.
+#' @param sbPrintStatusRF ([logical]) a Boolean value that tells the function to print the
+#'                       completion status (only) of the custom R function instead of plotting
+#'                       (default: `FALSE`). NB: the printed status text is still the inherited
+#'                       work-in-progress template and does not reflect this function's state.
 #'
 #'
 #' @returns
-#' A `leaflet` `htmlwidget` object - i.e. the supplied map (`lmMapObj`) with the VMS `<canvas>`
-#' overlay and its controls attached through `htmlwidgets::onRender()`. Because the map is
-#' handed back, the call may be chained onto the BaseMap builder (i.e.
-#' `maps_dynamic.compile.basemap() |> maps_dynamic.add.layer.points.cpue()`), or the result
-#' may be stored in an R object for later use (e.g.
-#' `coMap <- maps_dynamic.add.layer.points.cpue(coMap)`).
+#' The behaviour depends on the three print switches: <br>
+#' * when `sbPrintInfoRF`, `sbPrintArgsRF` and `sbPrintStatusRF` are all `FALSE` (the default)
+#'   the compiled `leaflet` widget is printed to the RStudio Viewer pane with `print()`, and
+#'   the function returns the `lstDataOUT_` placeholder - i.e. `NULL`. The widget is NOT
+#'   returned to the caller; <br>
+#' * when `sbPrintInfoRF = TRUE` it returns `list(Info = ..., Status = ..., Args = ...)`
+#'   (the three console text blocks); <br>
+#' * when `sbPrintStatusRF = TRUE` (and `sbPrintInfoRF = FALSE`) it returns
+#'   `list(Status = ...)`; <br>
+#' * when `sbPrintArgsRF = TRUE` (and the other two are `FALSE`) it returns `list(Args = ...)`.
 #'
 #'
 #' @details
-#' ### VMS data & column resolution
-#' Every column is addressed by NAME. Each `ssVar*` argument is resolved in three passes: an exact
-#' match, then a case-insensitive match, then a fixed list of common aliases. A 1-based column
-#' index supplied as text (i.e. `"3"`) is also accepted. Latitude, longitude, date, time, year and
-#' vessel identifier are mandatory; speed, heading, month and flag are optional and degrade
-#' gracefully when absent. Rows with a missing latitude or longitude are discarded, and the
-#' function stops with an informative error when no usable row remains.
+#' ### Work-in-progress status
+#' The function is under active development and several code paths are stubbed out or
+#' commented out. In summary: <br>
+#' * **Active** - `coLeafMap`, `ssFileGPS`, `ssPathData`, `ssVarY`, `ssVarLAT`, `ssVarLON`,
+#'   `vsPlotSPP`, `ssGroupBy`, `ssTitleLyrCntrlr`, `lsLocControls`, `sbShowLyrCntrlr`,
+#'   `sbPrintInfoRF`, `sbPrintArgsRF`, `sbPrintStatusRF`; <br>
+#' * **Partially active** - `vsGroupBySelect` (only `"NONE"`), `sbShowHexGrid` (single-species
+#'   branch only, aggregation hard-coded to `"max"`), `sbSaveMap` (only `FALSE` plots),
+#'   `ssPlotRate` (only `enShowRTE$NONE` draws markers); <br>
+#' * **RESERVED / no-op** - `enModeHexAggr`, `enTypeGPS`, `sbSingleMap`, `sbShowLabels`,
+#'   `sLabelsFull`.
 #'
-#' ### Rendering model
-#' The fixes are NOT created as individual Leaflet layers. Instead the whole frame is serialised
-#' to JSON (i.e. `jsonlite::toJSON()`) and embedded in a JavaScript closure that is attached to
-#' the widget with `htmlwidgets::onRender()`. A single `<canvas>` element (i.e. a custom `L.Layer`
-#' subclass) then paints every visible record, culled to the current viewport and redrawn on
-#' `moveend`, `zoomend` and `resize`. This keeps the widget responsive for tracks of hundreds of
-#' thousands of fixes.
+#' ### Execution flow
+#' 1. **Print bypass** - when any `sbPrint*RF` switch is `TRUE`, the inherited
+#'    information/status/arguments templates are printed and a list is returned (see
+#'    `@returns`); no map work or argument check is performed.
+#' 2. **Argument checks** - in the plotting path `coLeafMap` and `ssFileGPS` may not be `NULL`
+#'    (informative `stop()` with a red console message); a `NULL` `ssPathData` falls back to
+#'    `"./02. Map Inputs/01. GPS Data/"` with blue and yellow notes.
+#' 3. **Data import** - the CSV file is read with
+#'    `utils::read.csv(file.path(ssPathData, ssFileGPS))`.
+#' 4. **Species selection** - inside the `sbSaveMap = FALSE` and `vsGroupBySelect = "NONE"`
+#'    path, when `vsPlotSPP[1]` differs from `lstCodeSPP$ALL[1]` the data are subset on
+#'    `SP_Scientific_Name == vsPlotSPP[1]`; otherwise only the "ALL" console message is
+#'    printed.
+#' 5. **Group layers** - the selected records are split by the unique levels of
+#'    `ssGroupBy`; within each level the rows are ordered by `ssVarLAT` (descending) and
+#'    then `ssVarLON` (ascending). Each group is added with
+#'    `leaflet::addCircleMarkers()` (when `ssPlotRate == enShowRTE$NONE`) under id
+#'    `"<vsPlotSPP[3]> - <level>"` and coloured from `hcl.colors(n, palette = "viridis")`.
+#' 6. **Hex-bin layer** - when `sbShowHexGrid = TRUE` a hex-bin summary is also added with
+#'    `leaflethex::addHexbin()` (see `@param sbShowHexGrid`).
+#' 7. **Layers control and output** - when `sbShowLyrCntrlr = TRUE` the control is attached
+#'    with its caption; the widget is then printed to the Viewer pane.
 #'
-#' ### Vessel States
-#' Each record is classified as either "steaming" or "stationary". An explicit state carried in
-#' the speed column (i.e. text such as "steaming", "moving", "stationary" or "fishing") takes
-#' precedence; otherwise the numeric speed is compared with `snSpeedSplit`. "Steaming" records are
-#' drawn as triangles oriented along `ssVarShipCourse`, while "stationary" records are drawn as
-#' filled circles.
+#' ### Column-name resolution
+#' Unlike the VMS sibling function, this function does NO alias resolution for the data
+#' columns: `ssVarLAT`, `ssVarLON`, `ssVarY`, `ssGroupBy` and (in the species subset)
+#' `SP_Scientific_Name` are matched literally against the column names of the CSV file.
 #'
-#' ### Controls
-#' Up to five check-box controls are appended to the map, each with a live `(n: ...)` count. The
-#' Time, Month, Flag and Vessel ID controls also carry a "Toggle ALL" master switch:
-#'
-#' * **Time** (i.e. `ssVarYear`) - top-left, top-most, a master switch plus one check-box per
-#'   year. This is the **MASTER CONTROL LAYER (MCL)**; it is compiled when
-#'   `sbShowToggleYear = TRUE`;
-#' * **Month** (i.e. `ssVarMonth`) - top-left, directly UNDER the Time control, a master switch
-#'   plus one check-box per month. It is compiled only when `sbShowToggleMonth = TRUE` and the
-#'   month column can be resolved;
-#' * **Vessel State** (i.e. `ssVarShipSpeed`) - top-right, one check-box for "Steaming" and one
-#'   for "Stationary" (no master switch), together with the `snSpeedSplit` legend;
-#' * **Vessel Flag** (i.e. `ssVarShipFlag`) - top-right, BETWEEN Vessel State and Vessel ID, a
-#'   master switch plus one check-box per flag. It is compiled only when
-#'   `sbShowShipFlag = TRUE` and the flag column can be resolved;
-#' * **Vessel ID** (i.e. `ssVarShipIDs`) - top-right, bottom-most, a master switch plus one
-#'   check-box per vessel, prefixed with that vessel's colour swatch.
-#'
-#' ### Master Control Layer live-linkage
-#' The Time control is the MCL, and every other control is live-linked to it in two directions:
-#'
-#' * **Toggle state (master to slaves)** - whenever a year check-box (or the Time master switch)
-#'   changes, the Month, Flag and Vessel ID check-boxes are re-ticked so that only the months,
-#'   flags and vessels actually recorded in the selected years remain active;
-#' * **Statistics (cross-filtering)** - every control reports each item's `(n: ...)` count against
-#'   the current selection of all the OTHER controls, so switching a year re-computes the Month,
-#'   Flag, State and Vessel ID counts at once. The single exception is the Time control itself,
-#'   which ignores the Month, Flag and Vessel ID controls because those merely mirror its own year
-#'   selection; counting through them would be circular and would drive an unticked year's count
-#'   to zero. The Time counts therefore stay meaningful (i.e. they show what re-ticking that year
-#'   would reveal), and they still respond to the Vessel State control.
-#'
-#' A control whose items are ALL checked imposes no constraint, and a control with NO item checked
-#' hides every record. When `sbShowToggleYear = FALSE` the MCL is absent: the Year filter is not
-#' applied and the remaining controls act independently of one another.
-#'
-#' The controls are rendered as native DOM elements and do NOT overwrite any existing Leaflet
-#' layer control, so the map returned by [SEAFO::maps_dynamic.compile.basemap()] keeps its own
-#' control box.
-#'
-#' ### Tooltip
-#' Hovering near a record (i.e. within 15 pixels) pops up a custom DOM tooltip reporting the
-#' Vessel ID, the Date-Time, the Speed (in knots) and the Heading (in degrees). A 0.05-degree
-#' spatial grid index keeps the proximity search cheap, and Leaflet's own tooltip pane is hidden
-#' while the custom tooltip is visible so that the two never overlap.
-#'
-#' ### Console feedback
-#' The function prints a START banner, the number of records it is about to plot (i.e.
-#' "Plotting N VMS points (records) ...") and a STOP banner carrying the elapsed run-time, then
-#' plays an audible completion cue (i.e. `beepr::beep(2)`). The console banners are colourised
-#' with `crayon`, and the per-vessel palette is generated with `RColorBrewer`; both packages are
-#' used internally and must therefore be installed (i.e. they are not exposed as arguments).
+#' ### External constants
+#' The defaults reference the `lstCodeSPP`, `lstGroupBY`, `enTypeGPS`, `enModeHexAGGR` and
+#' `enShowRTE` objects (the `en*` objects are created with
+#' [SEAFO::code_enums.create.renv.enum()]). These helper objects are currently staged in
+#' `WIP/00_Helpers/rCodeDEMO.R` rather than shipped under `R/` or `data/`, so the
+#' package namespace cannot resolve them yet.
 #'
 #'
 #' @examples
 #' \dontrun{
-#' ### Add the demonstration VMS tracks to the DEFAULT SEAFO BaseMap ...
-#' library(SEAFO)   # <- Ensures the `SEAFO` library is <already> installed locally.
+#' ### Print the inherited function information (no map needed) ...
+#' SEAFO::maps_dynamic.add.layer.points.cpue(sbPrintInfoRF = TRUE)
 #'
+#'
+#' ### Add records to a compiled base map. The CSV file must carry the species column
+#' ### 'SP_Scientific_Name' plus 'Start_Set_Latitude' and 'Start_Set_Longitude' ...
 #' coMap <- SEAFO::maps_dynamic.compile.basemap()
-#' coMap <- SEAFO::maps_dynamic.add.layer.points.cpue(lmMapObj = coMap)
-#' coMap            # <- Renders the BaseMap + the VMS overlay in the Viewer pane !!!
-#'
-#'
-#' ### Compile & overlay in one go, with ALL five controls (Year drives the rest) ...
-#' SEAFO::maps_dynamic.compile.basemap() |>
-#'   SEAFO::maps_dynamic.add.layer.points.cpue(
-#'     sbShowToggleYear  = TRUE,    # <- MASTER CONTROL LAYER (top-left) ...
-#'     sbShowToggleMonth = TRUE,    # <- Month CL, directly under the Year CL ...
-#'     sbShowShipFlag    = TRUE     # <- Flag CL, between Vessel State and Vessel ID ...
-#'   )
-#'
-#'
-#' ### Compile & overlay in one go, showing ONLY the stationary (fishing) records ...
-#' SEAFO::maps_dynamic.compile.basemap() |>
-#'   SEAFO::maps_dynamic.add.layer.points.cpue(sbPlotOnlyFishingVMS = TRUE)
-#'
-#'
-#' ### Plot your own VMS frame, with custom vessel colours & column names ...
 #' SEAFO::maps_dynamic.add.layer.points.cpue(
-#'   lmMapObj       = SEAFO::maps_dynamic.compile.basemap(snMapSRC = 1),
-#'   dfVMS          = myVMS,                      # <- Your own VMS data frame ...
-#'   ssVarLATs      = "Lat_DD",                   # <- Column holding the latitudes ...
-#'   ssVarLONs      = "Lon_DD",                   # <- Column holding the longitudes ...
-#'   ssVarShipIDs   = "Vessel_Name",              # <- Column holding the vessel IDs ...
-#'   ssVarShipSpeed = "Speed_Num",                # <- Column holding the speed (knots) ...
-#'   ssVarMonth     = "Month",                    # <- Column holding the months ...
-#'   ssVarShipFlag  = "Flag",                     # <- Column holding the flags ...
-#'   snSpeedSplit   = 3.0,                        # <- Fishing / steaming threshold ...
-#'   vsShipColors   = c("#1B9E77", "#D95F02", "#7570B3")
+#'   coLeafMap   = coMap,
+#'   ssFileGPS  = "myCPUE.csv",
+#'   ssPathData = "data",
+#'   vsPlotSPP = c("Chaceon erytheiae", "Deep-sea red crab", "YHI")   # <- species selection ...
+#' )
+#'
+#'
+#' ### Group the points by month instead of the default Year ...
+#' SEAFO::maps_dynamic.add.layer.points.cpue(
+#'   coLeafMap  = coMap,
+#'   ssFileGPS = "myCPUE.csv",
+#'   ssGroupBy = "Month"
 #' )
 #' }
 #'
@@ -290,11 +242,13 @@
 #' @export
 #? ### ### ###
 "maps_dynamic.add.layer.points.cpue" <- function(
-  leafMap=NULL, sFileGPS=NULL, sPathData=NULL, sVarY='Total_Catch_Weight_kg', sVarLAT='Start_Set_Latitude',
-  sVarLON='Start_Set_Longitude', sGroupBySelect='NONE', enModeHexAggr=enModeHexAGGR$SUM, bShowHexGrid=FALSE,
-  enTypeGPS=enTypeGPS$CATCH, vsPlotSPP=lstCodeSPP$YHI, sGroupBy=lstGroupBY$YEAR, sTitleLyrCntrlr="SEAFO CA Map Layers",
-  lstLocControls="left", bSaveMap=FALSE, bSingleMap=TRUE, sPlotRate=enShowRTE$NONE, bShowLabels=TRUE, sLabelsFull=FALSE,
-  bShowLyrCntrlr=TRUE, bPrintInfoRF=FALSE, bPrintArgsRF=FALSE, bPrintStatusRF=FALSE
+  coLeafMap=NULL, ssFileGPS=NULL, ssPathData=NULL, ssVarY='Total_Catch_Weight_kg',
+  ssVarLAT='Start_Set_Latitude', ssVarLON='Start_Set_Longitude', vsGroupBySelect='NONE',
+  enModeHexAggr=enModeHexAGGR$SUM, sbShowHexGrid=FALSE, enTypeGPS=enTypeGPS$CATCH,
+  vsPlotSPP=lstCodeSPP$YHI, ssGroupBy=lstGroupBY$YEAR, ssTitleLyrCntrlr="SEAFO CA Map Layers",
+  lsLocControls="left", sbSaveMap=FALSE, sbSingleMap=TRUE, ssPlotRate=enShowRTE$NONE,
+  sbShowLabels=TRUE, sLabelsFull=FALSE, sbShowLyrCntrlr=TRUE, sbPrintInfoRF=FALSE,
+  sbPrintArgsRF=FALSE, sbPrintStatusRF=FALSE
 ) {
   startEGLN_ <- 101;   # <- DO NOT DELETE OR MOVE !! <- Must ALWAYS BE on the very 1st line of the function body !!
   # lstMapLOC$TOPLEFT
@@ -330,7 +284,7 @@
       }
       base::suppressPackageStartupMessages(base::suppressMessages(base::suppressWarnings(base::library(p, character.only = TRUE, quietly = TRUE))))    # Loads each library after installation - silently.
     }
-    FEET_SEAFO_MAP_PP_IS_INIT_RUN <<- FALSE;
+    base::assign("FEET_SEAFO_MAP_PP_IS_INIT_RUN", FALSE, envir = base::globalenv());
   }
 
 
@@ -340,7 +294,7 @@
   sDateTimeFormat_ <- '%a, %d %b %Y - %X';   # Datetime Format:
 
   # Announce the Function Execution - START - to the user ...
-  if (!bPrintInfoRF && !bPrintStatusRF && !bPrintArgsRF) {   # <- Checks that ALL 3 Function Information Arguments are FALSE !!
+  if (!sbPrintInfoRF && !sbPrintStatusRF && !sbPrintArgsRF) {   # <- Checks that ALL 3 Function Information Arguments are FALSE !!
     base::message((base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 146, ' | ', 'CUSTOM FUNCTION [ ', TAG_FUNC_ID_LONG_, ' ] ', 'STARTED [ ', base::format(sDateTimeSTART_, sDateTimeFormat_),' ].')));
   }
 
@@ -360,7 +314,7 @@
                             '#          - https://leaflet-extras.github.io/leaflet-providers/preview/   ( Leaflet Tile Providers List)  #', '\n',
                             '# OUTPUTS: This custom function outputs (returns) a list containing the following R data objects:          #', '\n',
                             '#          [ BaseMap ] : a static base map (image) of the SEAFO CA.                                        #', '\n',
-                            '#          [ LeafMap ] : an interactive Leaflet map (SEAFO Base Map) for use with other custom functions.  #', '\n',
+                            '#          [ coLeafMap ] : an interactive Leaflet map (SEAFO Base Map) for use with other custom functions.  #', '\n',
                             '# ######################################################################################################## #', '\n\n'
   );
 
@@ -428,19 +382,19 @@
                             '#                                 (EEZs) polygon layer outline. [ default: 1.00 ( i.e. "100%" ) ]          #', '\n',
                             '#    - nLineAlphaCLAs : [numeric] the transparency ( alpha ) decimal value for the SEAFO Closed Areas      #', '\n',
                             '#                                 (CLAs) polygon layer outline. [ default: 1.00 ( i.e. "100%" ) ]          #', '\n',
-                            '#    - bShowLabels    : [boolean] a logical value that defines whether the SEAFO Convention Area labels    #', '\n',
+                            '#    - sbShowLabels    : [boolean] a logical value that defines whether the SEAFO Convention Area labels    #', '\n',
                             '#                                 should be plotted on the base map or not. [ default: TRUE ]              #', '\n',
                             '#    - bLabelsFull    : [boolean] a logical value that defines whether the SEAFO Convention Area labels    #', '\n',
                             '#                                 should be abbreviated ( short ) or not ( full ). [ default: FALSE ]      #', '\n',
                             '#    - bShowControls  : [boolean] a logical value that defines whether the SEAFO Leaflet Base Map Layer    #', '\n',
                             '#                                 Controls should be activated or not. [ default: FALSE ]                  #', '\n',
-                            '#    - lstLocControls : [list] placement of the SEAFO Leaflet Base Map Layer Controls as defined by the    #', '\n',
+                            '#    - lsLocControls : [list] placement of the SEAFO Leaflet Base Map Layer Controls as defined by the    #', '\n',
                             '#                              "MapLoc" list options [ default: MapLoc$TOPLEFT ]                           #', '\n',
-                            '#    - bPrintInfoRF   : [boolean] a logical value that tells the function to print the full ( complete )   #', '\n',
+                            '#    - sbPrintInfoRF   : [boolean] a logical value that tells the function to print the full ( complete )   #', '\n',
                             '#                                 information for the custom R function. [ default: FALSE ]                #', '\n',
-                            '#    - bPrintArgsRF   : [boolean] a logical value that tells the function to print the complete list of    #', '\n',
+                            '#    - sbPrintArgsRF   : [boolean] a logical value that tells the function to print the complete list of    #', '\n',
                             '#                                 input arguments ( only ) for the custom R function. [ default: FALSE ]   #', '\n',
-                            '#    - bPrintStatusRF : [boolean] a logical value that tells the function to print the completion status   #', '\n',
+                            '#    - sbPrintStatusRF : [boolean] a logical value that tells the function to print the completion status   #', '\n',
                             '#                                 ( only ) of the custom R function. [ default: FALSE ]                    #', '\n',
                             '# ======================================================================================================== #', '\n\n'
   );
@@ -455,8 +409,8 @@
   rf_suppress.output <- function(varIN=NULL) {
     if (is.null(varIN)) {
       base::message(base::cat(crayon::red(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 457,' | ARGUMENT [ varIN ] CANNOT BE NULL !!!'))))
-      base::stop(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 458, ' | ', tagFull," script terminated [ reason: 'varIN' == NULL ]."))
-      # base::stop(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(), ' | ', tagFull," script terminated [ reason: 'varIN' == NULL ]."))
+      base::stop(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 458, ' | ', TAG_FUNC_ID_LONG_," script terminated [ reason: 'varIN' == NULL ]."))
+      # base::stop(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(), ' | ', TAG_FUNC_ID_LONG_," script terminated [ reason: 'varIN' == NULL ]."))
     } else {
       sink(nullfile());   # suppress output behaviour ( 'nullfile()' should work on both Linux and Windows systems ) ...
       varIN;              # simply return the input variable to the function call ...
@@ -499,9 +453,9 @@
     # Create the Ouput Data List Object here already ...
     lstDataOUT_ <- NULL;
 
-    if (bPrintInfoRF || bPrintArgsRF || bPrintStatusRF) {
+    if (sbPrintInfoRF || sbPrintArgsRF || sbPrintStatusRF) {
 
-      if (bPrintInfoRF) {
+      if (sbPrintInfoRF) {
 
         # Print the Function Information ...
         base::cat(crayon::cyan(funcInfo_))
@@ -515,7 +469,7 @@
         # Compile the output data object ..
         lstDataOUT_ <- base::list('Info'=funcInfo_, 'Status'=funcStatus_, 'Args'=funcArgs_)
 
-      } else if (bPrintStatusRF) {
+      } else if (sbPrintStatusRF) {
 
         # Print the Function Status ...
         base::cat(crayon::cyan(funcStatus_))
@@ -523,7 +477,7 @@
         # Compile the output data object ...
         lstDataOUT_ <- base::list('Status'=funcStatus_)
 
-      } else if (bPrintArgsRF) {
+      } else if (sbPrintArgsRF) {
 
         # Print the Function Arguments ...
         base::cat(crayon::cyan(funcArgs_))
@@ -538,24 +492,24 @@
       beepr::beep(2)   # <- Notify user of FUNCTION EXECUTION START with an audio cue ...
 
       # Check that the Leaflet Map [argument] is not NULL ...
-      if (base::is.null(leafMap)) {
-        base::message(base::cat(crayon::red(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 542,' | ARGUMENT [ leafMap ] CANNOT BE NULL !!!'))));
-        base::stop(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 543, ' | ', TAG_FUNC_ID_LONG_," script terminated [ reason: 'leafMap' == NULL ]."));
+      if (base::is.null(coLeafMap)) {
+        base::message(base::cat(crayon::red(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 542,' | ARGUMENT [ coLeafMap ] CANNOT BE NULL !!!'))));
+        base::stop(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 543, ' | ', TAG_FUNC_ID_LONG_," script terminated [ reason: 'coLeafMap' == NULL ]."));
       }
 
       # Check that the GPS Data File [argument] is not NULL ...
-      sFileGPS_ <- sFileGPS;
-      if (base::is.null(sFileGPS)) {
-        base::message(base::cat(crayon::red(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 549,' | ARGUMENT [ sFileGPS ] CANNOT BE NULL !!!'))));
-        base::stop(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 550, ' | ', TAG_FUNC_ID_LONG_," script terminated [ reason: 'sFileGPS' == NULL ]."));
+      ssFileGPS_ <- ssFileGPS;
+      if (base::is.null(ssFileGPS)) {
+        base::message(base::cat(crayon::red(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 549,' | ARGUMENT [ ssFileGPS ] CANNOT BE NULL !!!'))));
+        base::stop(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 550, ' | ', TAG_FUNC_ID_LONG_," script terminated [ reason: 'ssFileGPS' == NULL ]."));
       }
 
       # Check that the GPS Data File Path [argument] is not NULL ...
-      sPathData_ <- sPathData;
-      if (base::is.null(sPathData)) {
-        sPathData_ <- "./02. Map Inputs/01. GPS Data/";
-        base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 557,' | ARGUMENT [ sPathData ] WAS NULL !!!'))));
-        base::message(base::cat(crayon::yellow(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 558,' | ARGUMENT [ sPathData ] SET TO DEFAULT VALUE -> "', sPathData_,'" !!!'))));
+      ssPathData_ <- ssPathData;
+      if (base::is.null(ssPathData)) {
+        ssPathData_ <- "./02. Map Inputs/01. GPS Data/";
+        base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 557,' | ARGUMENT [ ssPathData ] WAS NULL !!!'))));
+        base::message(base::cat(crayon::yellow(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 558,' | ARGUMENT [ ssPathData ] SET TO DEFAULT VALUE -> "', ssPathData_,'" !!!'))));
       }
 
 
@@ -566,61 +520,61 @@
 
       ####---   SECTION 3 - Execute Function Code Logic   ---####
       ####---   3.1 - Import GPS Input Data   ---####
-      base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 569,' | READ INPUT GPS DATA SET ...'))));
-      dfInGPS_ <- utils::read.csv(base::file.path(sPathData_, sFileGPS));
+      base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 569,' | READ INPUT GPS DATA SET ...'))));
+      dfInGPS_ <- utils::read.csv(base::file.path(ssPathData_, ssFileGPS));
 
 
       ###   < --- --- --- >   ####
 
 
       ####---   3.2 - Compile the Actual Map[s]   ---####
-      leafMapOut_ <- leafMap; vsCntrlLYRs_ <- NULL; lyrId_FINAL_ <- NULL; sTitleLyrCntrlr_ <- sTitleLyrCntrlr;
-      base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 578,' | CHECK GPS DATA TYPE ...'))))
+      coLeafMapOut_ <- coLeafMap; vsCntrlLYRs_ <- NULL; lyrId_FINAL_ <- NULL; ssTitleLyrCntrlr_ <- ssTitleLyrCntrlr;
+      base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 578,' | CHECK GPS DATA TYPE ...'))))
       ###? if (enTypeGPS == enTypeGPS$CATCH) {
-      base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 580,' | CHECK MAP SAVE LOGICAL STATE ...'))))
-      if (!bSaveMap) {   # <- DO NOT SAVE the final (output) map[s] to the appropriate locations (has implication for plotting on a SINGLE MAP or not) ...
-        base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 582,' | CHECK HEX GRID LOGICAL STATE ...'))))
+      base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 580,' | CHECK MAP SAVE LOGICAL STATE ...'))))
+      if (!sbSaveMap) {   # <- DO NOT SAVE the final (output) map[s] to the appropriate locations (has implication for plotting on a SINGLE MAP or not) ...
+        base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 582,' | CHECK HEX GRID LOGICAL STATE ...'))))
 
-        base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 584,' | CHECK GROUP BY SELECT STATUS ...'))))
-        if (sGroupBySelect == 'NONE') {   # <- DO NOT SELECT or FILTER any of the 'GroupBy' variable levels or values (i.e. USE THE FULL GROUPBY DATA SET) ...
+        base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 584,' | CHECK GROUP BY SELECT STATUS ...'))))
+        if (vsGroupBySelect == 'NONE') {   # <- DO NOT SELECT or FILTER any of the 'GroupBy' variable levels or values (i.e. USE THE FULL GROUPBY DATA SET) ...
           if (vsPlotSPP[1] != lstCodeSPP$ALL[1]) {
-            base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 587,' | APPLY SPECIES DATA SELECTION REQUEST [ SINGLE ] ...'))))
-            dfInGPS_ <- subset(dfInGPS_, SP_Scientific_Name == vsPlotSPP[1])
+            base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 587,' | APPLY SPECIES DATA SELECTION REQUEST [ SINGLE ] ...'))))
+            dfInGPS_ <- subset(dfInGPS_, dfInGPS_[["SP_Scientific_Name"]] == vsPlotSPP[1])
 
             if (vsPlotSPP[1] == lstCodeSPP$TOP[1]) {
-              sTitleLyrCntrlr_ <- 'SEAFO - Patagonian toothfish'
+              ssTitleLyrCntrlr_ <- 'SEAFO - Patagonian toothfish'
             } else if (vsPlotSPP[1] == lstCodeSPP$YHI[1]) {
-              sTitleLyrCntrlr_ <- 'SEAFO - Deep-sea red crab'
+              ssTitleLyrCntrlr_ <- 'SEAFO - Deep-sea red crab'
             }
 
-            base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 596,' | APPLY GROUP BY CODE LOGIC - PART 1 of 3 ...'))))
-            vsGroupByVars_ <- unique(as.factor(dfInGPS_[[sGroupBy]]))
-            vsColrs_ <-  hcl.colors(length(vsGroupByVars_), palette = "viridis", alpha = NULL, rev = FALSE, fixup = TRUE)
-            vsGroupByVars_ <- vsGroupByVars_[order(vsGroupByVars_, na.last=TRUE, decreasing=T)]
-            # print(paste0(paste0('Group By Levels [ ', vsPlotSPP[3],' ]: { ' , vsGroupByVars_, ' }'), collapse = ", "))
+            base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 596,' | APPLY GROUP BY CODE LOGIC - PART 1 of 3 ...'))))
+            vssGroupByVars_ <- unique(as.factor(dfInGPS_[[ssGroupBy]]))
+            vsColrs_ <-  grDevices::hcl.colors(length(vssGroupByVars_), palette = "viridis", alpha = NULL, rev = FALSE, fixup = TRUE)
+            vssGroupByVars_ <- vssGroupByVars_[order(vssGroupByVars_, na.last=TRUE, decreasing=T)]
+            # print(paste0(paste0('Group By Levels [ ', vsPlotSPP[3],' ]: { ' , vssGroupByVars_, ' }'), collapse = ", "))
 
-            base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 602,' | APPLY GROUP BY CODE LOGIC - PART 2 of 3 ...'))))
+            base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 602,' | APPLY GROUP BY CODE LOGIC - PART 2 of 3 ...'))))
             itrColrs_ <- 0;
-            for (lvl in vsGroupByVars_) {
+            for (lvl in vssGroupByVars_) {
 
               itrColrs_ <- itrColrs_ + 1
               lyrId_FINAL_ <- paste0(vsPlotSPP[3], ' - ', lvl)
               vsCntrlLYRs_ <- base::append(vsCntrlLYRs_, lyrId_FINAL_)
-              dfInGPS_Sub_ <-  subset(dfInGPS_, dfInGPS_[[sGroupBy]] == lvl)
-              dfInGPS_Sub_ <- dfInGPS_Sub_[order(as.numeric(dfInGPS_Sub_[[sVarLAT]]), decreasing = T), ]
-              dfInGPS_Sub_ <- dfInGPS_Sub_[order(as.numeric(dfInGPS_Sub_[[sVarLON]]), decreasing = F), ]
+              dfInGPS_Sub_ <-  subset(dfInGPS_, dfInGPS_[[ssGroupBy]] == lvl)
+              dfInGPS_Sub_ <- dfInGPS_Sub_[order(as.numeric(dfInGPS_Sub_[[ssVarLAT]]), decreasing = T), ]
+              dfInGPS_Sub_ <- dfInGPS_Sub_[order(as.numeric(dfInGPS_Sub_[[ssVarLON]]), decreasing = F), ]
 
-              base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 613,' | APPLY GROUP BY CODE LOGIC - PART 3 of 3 ...'))))
-              if (sPlotRate == enShowRTE$NONE) {
+              base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 613,' | APPLY GROUP BY CODE LOGIC - PART 3 of 3 ...'))))
+              if (ssPlotRate == enShowRTE$NONE) {
 
-                leafMapOut_ <- leaflet::addCircleMarkers(
-                  map = leafMapOut_, data = dfInGPS_Sub_, group = lyrId_FINAL_,
-                  lat = ~as.numeric(dfInGPS_Sub_[[sVarLAT]]), lng = ~as.numeric(dfInGPS_Sub_[[sVarLON]]),
+                coLeafMapOut_ <- leaflet::addCircleMarkers(
+                  map = coLeafMapOut_, data = dfInGPS_Sub_, group = lyrId_FINAL_,
+                  lat = ~as.numeric(dfInGPS_Sub_[[ssVarLAT]]), lng = ~as.numeric(dfInGPS_Sub_[[ssVarLON]]),
                   radius = 3.15, fillOpacity = 1.0, weight = 1.75, color = 'black', fillColor = vsColrs_[itrColrs_], label = lyrId_FINAL_
                 );
-                # leafMapOut_ <- leaflet::addCircles(
-                #   map = leafMapOut_, data = dfInGPS_,
-                #   lat = ~as.numeric(.data[[sVarLAT]]), lng = ~as.numeric(.data[[sVarLON]]),
+                # coLeafMapOut_ <- leaflet::addCircles(
+                #   map = coLeafMapOut_, data = dfInGPS_,
+                #   lat = ~as.numeric(.data[[ssVarLAT]]), lng = ~as.numeric(.data[[ssVarLON]]),
                 #   radius = nRadius_VMS_Circles_, fillOpacity = 1.0, weight = nStrokeW_VMS_, color = strStrokeColr_VMS_,
                 #   group = lyrId_VMS_Canan_02_, fillColor = ~FillColrs, label = ~paste0(Name, " ( ", GPS_Date, " ) | Speed: ", Speed_kts, " kts")
                 # )
@@ -628,23 +582,23 @@
               } else {
 
               }
-              # print(head(dfInGPS_Sub_[[sGroupBy]], 1))
+              # print(head(dfInGPS_Sub_[[ssGroupBy]], 1))
             }
 
 
 
-            base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 636,' | COMPILING HEX-BINNED DATA - PART 1 of 3 !!!'))))
-            if (bShowHexGrid) {
+            base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 636,' | COMPILING HEX-BINNED DATA - PART 1 of 3 !!!'))))
+            if (sbShowHexGrid) {
 
               for (row in 1:nrow(dfInGPS_)) {
-                # dfInGPS_$HexVal <- round((as.numeric(dfInGPS_[[sVarY]][row]) / 260000) * 100, 2)
-                dfInGPS_$HexVal <- base::round((base::as.numeric(dfInGPS_[[sVarY]][row]) / sum(as.numeric(dfInGPS_[[sVarY]]))) * 100, 2)
+                # dfInGPS_$HexVal <- round((as.numeric(dfInGPS_[[ssVarY]][row]) / 260000) * 100, 2)
+                dfInGPS_$HexVal <- base::round((base::as.numeric(dfInGPS_[[ssVarY]][row]) / sum(as.numeric(dfInGPS_[[ssVarY]]))) * 100, 2)
                 base::print(dfInGPS_$HexVal[row])
               }
 
-              base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 645,' | COMPILING HEX-BINNED DATA - PART 2 of 3 !!!'))))
-              dfInGPS_$lat <- dfInGPS_[[sVarLAT]]
-              dfInGPS_$lng <- dfInGPS_[[sVarLON]]
+              base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 645,' | COMPILING HEX-BINNED DATA - PART 2 of 3 !!!'))))
+              dfInGPS_$lat <- dfInGPS_[[ssVarLAT]]
+              dfInGPS_$lng <- dfInGPS_[[ssVarLON]]
 
               # enModeHexAGGR$MAX
               # nHexAggregationMODE_ <- enModeHexAggr;
@@ -661,11 +615,11 @@
               ###   sHexAggrMode_ <- "sum"
               ### );
 
-              base::message(base::cat(blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 664,' | COMPILING HEX-BINNED DATA - PART 3 of 3 !!!'))))
-              leafMapOut_ <- leaflethex::addHexbin(
+              base::message(base::cat(crayon::blue(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', 664,' | COMPILING HEX-BINNED DATA - PART 3 of 3 !!!'))))
+              coLeafMapOut_ <- leaflethex::addHexbin(
                 duration = 28,
-                map = leafMapOut_, data = dfInGPS_, uniformSize = TRUE, opacity = 0.28, # group = lyrId_FINAL_,
-                radius = 28, colorvar = sVarY, highEndColor = "red", lowEndColor = "green", colorSummaryFunction = sHexAggrMode_
+                map = coLeafMapOut_, data = dfInGPS_, uniformSize = TRUE, opacity = 0.28, # group = lyrId_FINAL_,
+                radius = 28, colorvar = ssVarY, highEndColor = "red", lowEndColor = "green", colorSummaryFunction = sHexAggrMode_
                 # sizevar = "SP_Scientific_Name", # sizeSummaryFunction = "sum",
               );
             }
@@ -786,31 +740,31 @@
       # vsCntrlLYRs_ <- c(lyrId_CA_)   # <- Prime the vector with the 1st entry -> 'SEAFO CA' !!
 
       ####---   3.4 B - Initialize the Leaflet Map Object   ---####
-      # leafMap_ <- leaflet();
-      # leafMapSansZoom_ <- leaflet(options = leafletOptions(zoomControl = FALSE));
+      # coLeafMap_ <- leaflet();
+      # coLeafMapSansZoom_ <- leaflet(options = leafletOptions(zoomControl = FALSE));
       # base::message(base::cat(crayon::cyan(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | Leaflet Map Object intialized ...'))))
 
       ####---   3.4 C - Add Scale Bar Map Object   ---####
       # addGraticule() %>%
-      # leafMap_ <- addScaleBar(map=leafMap_, "bottomleft")
-      # leafMapSansZoom_ <- addScaleBar(map=leafMapSansZoom_, "bottomleft")
+      # coLeafMap_ <- addScaleBar(map=coLeafMap_, "bottomleft")
+      # coLeafMapSansZoom_ <- addScaleBar(map=coLeafMapSansZoom_, "bottomleft")
       # base::message(base::cat(crayon::cyan(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | Leaflet Map Scale Bar Object added ...'))))
 
       ####---   3.4 D - Set Maps [ init ] View Port Bounds   ---####
       # setView(lng = 5.00114, lat = -24.97204, zoom = 3.49)
-      # leafMap_ <- fitBounds(map=leafMap_, lng1 = -25.25, lat1 = 2.75, lng2 = 31.25, lat2 = -52.05)
-      # leafMapSansZoom_ <- fitBounds(map=leafMapSansZoom_, lng1 = -25.25, lat1 = 2.75, lng2 = 31.25, lat2 = -52.05)
+      # coLeafMap_ <- fitBounds(map=coLeafMap_, lng1 = -25.25, lat1 = 2.75, lng2 = 31.25, lat2 = -52.05)
+      # coLeafMapSansZoom_ <- fitBounds(map=coLeafMapSansZoom_, lng1 = -25.25, lat1 = 2.75, lng2 = 31.25, lat2 = -52.05)
       # base::message(base::cat(crayon::cyan(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | Leaflet Map [viewport] bounds set ...'))))
 
       ####---   3.4 E - Add Measurement Tool Map Object   ---####
       # Only add the Measure Control the the Main Leaflet Map - no need to add it to the 'sansZoom' map...
-      # leafMap_ <- addMeasure(map=leafMap_, localization="na", position="topleft", activeColor="#3D535D", completedColor="#7D4479",
+      # coLeafMap_ <- addMeasure(map=coLeafMap_, localization="na", position="topleft", activeColor="#3D535D", completedColor="#7D4479",
       #                        primaryAreaUnit="hectares", secondaryAreaUnit="sqmeters", primaryLengthUnit="kilometers")
       # base::message(base::cat(crayon::cyan(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | Leaflet Map Measurement Tool added ...'))))
 
       ####---   3.4 F - Add Mouse Pointer Real-time Tracker Map Object   ---####
       # Add the Mouse Point Co-ordinate Real-time Tracking Information...
-      # leafMap_ <- leafMap_ %>% leafem::addMouseCoordinates(epsg = "EPSG:4326", proj4string = "+proj=utm +zone=32 +ellps=WGS84 +datum=WGS84 +units=m +no_defs")
+      # coLeafMap_ <- coLeafMap_ %>% leafem::addMouseCoordinates(epsg = "EPSG:4326", proj4string = "+proj=utm +zone=32 +ellps=WGS84 +datum=WGS84 +units=m +no_defs")
       # base::message(base::cat(crayon::cyan(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | Leaflet Map Mouse Pointer Tracking Tool added ...'))))
 
       ####---   3.4 G - Add Base Map Tiles & Attributes   ---####
@@ -830,8 +784,8 @@
       #   urlBaseMap_ <- paste0('https://server.arcgisonline.com/ArcGIS/rest/services/NatGeo_World_Map/MapServer/tile/{z}/{y}/{x}')
       #   attrBaseMap_ <- paste0('Tiles &copy; Esri &mdash; National Geographic, Esri, DeLorme, NAVTEQ, UNEP-WCMC, USGS, NASA, ESA, METI, NRCAN, GEBCO, NOAA, iPC')
       # }
-      # leafMap_ <- addTiles(map=leafMap_, group=grpBaseMap_, urlTemplate = urlBaseMap_, attribution = attrBaseMap_, options = providerTileOptions(minZoom = zoomMin_, maxZoom = zoomMax_))
-      # leafMapSansZoom_ <- addTiles(map=leafMapSansZoom_, group=grpBaseMap_, urlTemplate = urlBaseMap_, attribution = attrBaseMap_, options = providerTileOptions(minZoom = zoomMin_, maxZoom = zoomMax_))
+      # coLeafMap_ <- addTiles(map=coLeafMap_, group=grpBaseMap_, urlTemplate = urlBaseMap_, attribution = attrBaseMap_, options = providerTileOptions(minZoom = zoomMin_, maxZoom = zoomMax_))
+      # coLeafMapSansZoom_ <- addTiles(map=coLeafMapSansZoom_, group=grpBaseMap_, urlTemplate = urlBaseMap_, attribution = attrBaseMap_, options = providerTileOptions(minZoom = zoomMin_, maxZoom = zoomMax_))
       # base::message(base::cat(crayon::cyan(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | Leaflet Map base map tiles selected & added ...'))))
 
 
@@ -844,9 +798,9 @@
       ####---   3.5 A - Add Map Layer _ SEAFO CA _   ---####
       # if (bShowCA) {
       #   # lyrId_CA_ <- 'SEAFO CA (v01, 2008)'
-      #   leafMap_ <- addPolygons(map=leafMap_, data=sfLyr_SEAFO_CA_, weight=nLineWidthCA, fillColor=sColrFillCA, col=sColrLineCA,
+      #   coLeafMap_ <- addPolygons(map=coLeafMap_, data=sfLyr_SEAFO_CA_, weight=nLineWidthCA, fillColor=sColrFillCA, col=sColrLineCA,
       #                           fillOpacity=nFillAlphaCA, opacity = nLineAlphaCA, label=~AreaTag, popup=~AreaTag, group=lyrId_CA_)
-      #   leafMapSansZoom_ <- addPolygons(map=leafMapSansZoom_, data=sfLyr_SEAFO_CA_, weight=nLineWidthCA, fillColor=sColrFillCA, col=sColrLineCA,
+      #   coLeafMapSansZoom_ <- addPolygons(map=coLeafMapSansZoom_, data=sfLyr_SEAFO_CA_, weight=nLineWidthCA, fillColor=sColrFillCA, col=sColrLineCA,
       #                                   fillOpacity=nFillAlphaCA, opacity = nLineAlphaCA, label=~AreaTag, popup=~AreaTag, group=lyrId_CA_)
       #   base::message(base::cat(crayon::cyan(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | Added Map Layer - SEAFO Convention Area ...'))))
       # }
@@ -855,9 +809,9 @@
       # if (bShowEEZs) {
       #   lyrId_EEZs_ <- 'EEZs - Africa & SEAFO (v11, 2019)'
       #   vsCntrlLYRs_ <- base::append(vsCntrlLYRs_, lyrId_EEZs_)
-      #   leafMap_ <- addPolygons(map=leafMap_, data=sfLyr_EEZs_, weight=nLineWidthEEZs, col=sColrLineEEZs, opacity = nLineAlphaEEZs,
+      #   coLeafMap_ <- addPolygons(map=coLeafMap_, data=sfLyr_EEZs_, weight=nLineWidthEEZs, col=sColrLineEEZs, opacity = nLineAlphaEEZs,
       #                           fillColor=sColrFillEEZs, fillOpacity=nFillAlphaEEZs, label=~EezTag, popup=~EezTag, group=lyrId_EEZs_)
-      #   leafMapSansZoom_ <- addPolygons(map=leafMapSansZoom_, data=sfLyr_EEZs_, weight=nLineWidthEEZs, col=sColrLineEEZs, opacity = nLineAlphaEEZs,
+      #   coLeafMapSansZoom_ <- addPolygons(map=coLeafMapSansZoom_, data=sfLyr_EEZs_, weight=nLineWidthEEZs, col=sColrLineEEZs, opacity = nLineAlphaEEZs,
       #                                   fillColor=sColrFillEEZs, fillOpacity=nFillAlphaEEZs, label=~EezTag, popup=~EezTag, group=lyrId_EEZs_)
       #   base::message(base::cat(crayon::cyan(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | Added Map Layer - Exclusive Economic Zones (EEZs) ...'))))
       # }
@@ -866,15 +820,15 @@
       # if (bShowCLAs) {
       #   lyrId_CLAs_ <- 'SEAFO Closed Areas'
       #   vsCntrlLYRs_ <- base::append(vsCntrlLYRs_, lyrId_CLAs_)
-      #   leafMap_ <- addPolygons(map=leafMap_, data=sfLyr_SEAFO_CLAs_, weight=nLineWidthCLAs, col=sColrLineCLAs, opacity = nLineAlphaCLAs,
+      #   coLeafMap_ <- addPolygons(map=coLeafMap_, data=sfLyr_SEAFO_CLAs_, weight=nLineWidthCLAs, col=sColrLineCLAs, opacity = nLineAlphaCLAs,
       #                           fillColor=sColrFillCLAs, fillOpacity=nFillAlphaCLAs, label=~Name, popup=~Name, group=lyrId_CLAs_)
-      #   leafMapSansZoom_ <- addPolygons(map=leafMapSansZoom_, data=sfLyr_SEAFO_CLAs_, weight=nLineWidthCLAs, col=sColrLineCLAs, opacity = nLineAlphaCLAs,
+      #   coLeafMapSansZoom_ <- addPolygons(map=coLeafMapSansZoom_, data=sfLyr_SEAFO_CLAs_, weight=nLineWidthCLAs, col=sColrLineCLAs, opacity = nLineAlphaCLAs,
       #                                   fillColor=sColrFillCLAs, fillOpacity=nFillAlphaCLAs, label=~Name, popup=~Name, group=lyrId_CLAs_)
       #   base::message(base::cat(crayon::cyan(base::paste0(' --> ', TAG_FUNC_ID_SHORT_, ' ', rf_get.egln(),' | Added Map Layer - SEAFO Closed Areas (CLAs) ...'))))
       # }
 
       ####---   3.5 D - Add Map Layer _ SEAFO Area Tags _   ---####
-      # if (bShowLabels) {
+      # if (sbShowLabels) {
       #   vsAreaTagsFINAL_ <- NULL
       #   lyrId_AreaTags_ <- 'SEAFO Labels'
       #   vsCntrlLYRs_ <- base::append(vsCntrlLYRs_, lyrId_AreaTags_)
@@ -883,7 +837,7 @@
       #   } else {
       #     vsAreaTagsFINAL_ <- vsTagsSEAFO_
       #   }
-      #   leafMap_ <- addLabelOnlyMarkers(map=leafMap_, lng=vnTagsLONs_, lat=vnTagsLATs_, label=vsAreaTagsFINAL_,
+      #   coLeafMap_ <- addLabelOnlyMarkers(map=coLeafMap_, lng=vnTagsLONs_, lat=vnTagsLATs_, label=vsAreaTagsFINAL_,
       #                                   group=lyrId_AreaTags_, labelOptions=labelOptions(
       #                                     noHide=T, textOnly=T, # textsize=85,
       #                                     style = list(
@@ -897,7 +851,7 @@
       #                                       )
       #                                     )
       #                                   )
-      #   leafMapSansZoom_ <- addLabelOnlyMarkers(map=leafMapSansZoom_, lng=vnTagsLONs_, lat=vnTagsLATs_, label=vsAreaTagsFINAL_,
+      #   coLeafMapSansZoom_ <- addLabelOnlyMarkers(map=coLeafMapSansZoom_, lng=vnTagsLONs_, lat=vnTagsLATs_, label=vsAreaTagsFINAL_,
       #                                           group=lyrId_AreaTags_, labelOptions=labelOptions(
       #                                             noHide=T, textOnly=T, # textsize=85,
       #                                             style = list(
@@ -916,20 +870,21 @@
 
       ####---   3.5 E - Add Map Layer Controller Object   ---####
       print(vsCntrlLYRs_)
-      if (bShowLyrCntrlr) {
-        leafMapOut_ <- addLayersControl(
-          # baseGroups = vsBaseLayers,       # The BASE Layers Control Vector (with 3 BASE Layers included)
-          overlayGroups = vsCntrlLYRs_,      # The Layers Control Vector (with all active layers included)
-          map=leafMapOut_, position=lstLocControls,
-          options=layersControlOptions(collapsed = FALSE),
-        ) %>% htmlwidgets::onRender(   # Adds a Header ( title ) to the Layer Control Box !!
-          base::paste0(" function() { $('.leaflet-control-layers-overlays').prepend('<label style=\"text-align:center\">", sTitleLyrCntrlr_,"</label>'); } ")
+      if (sbShowLyrCntrlr) {
+        coLeafMapOut_ <- htmlwidgets::onRender(   # Adds a Header ( title ) to the Layer Control Box !!
+          leaflet::addLayersControl(
+            # baseGroups = vsBaseLayers,       # The BASE Layers Control Vector (with 3 BASE Layers included)
+            overlayGroups = vsCntrlLYRs_,      # The Layers Control Vector (with all active layers included)
+            map = coLeafMapOut_, position = lsLocControls,
+            options = leaflet::layersControlOptions(collapsed = FALSE)
+          ),
+          base::paste0(" function() { $('.leaflet-control-layers-overlays').prepend('<label style=\"text-align:center\">", ssTitleLyrCntrlr_,"</label>'); } ")
         )
       }
 
       ####---   3.5 F - Compile Final Map Result   ---####
-      print(leafMapOut_)   # <- Outputs the 'LeafMap' to the R Studio Viewer window ...
-      # lstDataOUT_ <- base::list('BaseMap'=leafMapSansZoom_, 'LeafMap'=leafMap_);
+      print(coLeafMapOut_)   # <- Outputs the 'coLeafMap' to the R Studio Viewer window ...
+      # lstDataOUT_ <- base::list('BaseMap'=coLeafMapSansZoom_, 'coLeafMap'=coLeafMap_);
 
     }
 
@@ -941,7 +896,7 @@
 
     ####---   SECTION 4 - FUNCTION OUTPUTS - Define any required function outputs here   ---####
     #   Capture Function END DateTime   #
-    if (!bPrintInfoRF && !bPrintStatusRF && !bPrintArgsRF) {
+    if (!sbPrintInfoRF && !sbPrintStatusRF && !sbPrintArgsRF) {
       beepr::beep(2)   # <- Notify user of FUNCTION EXECUTION END with an audio cue ...
       sDateTimeSTOP_ <- base::Sys.time();
       funcExeDur_ <- base::difftime(sDateTimeSTOP_, sDateTimeSTART_, units='secs');
@@ -950,7 +905,7 @@
     }
 
     # Hand over the final result[s] to the function call ...
-    if (!bPrintInfoRF && !bPrintStatusRF && !bPrintArgsRF) {
+    if (!sbPrintInfoRF && !sbPrintStatusRF && !sbPrintArgsRF) {
       base::return(lstDataOUT_);
     } else {
       base::return(rf_suppress.output(lstDataOUT_));

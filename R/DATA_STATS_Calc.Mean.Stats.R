@@ -191,10 +191,19 @@
 #'
 #' @examples
 #'
-#' ### ONE grouping variable: the README demonstration CPUE data ...
+#' ### ONE grouping variable: self-contained README-style CPUE demo rows ...
 #' library(SEAFO)   # <- Loads the `SEAFO` library (if <already> installed locally).
 #'
-#' dfCPUE <- utils::read.csv("data/dfSEAFO_GPS_CPUE.csv", check.names = FALSE)
+#' dfCPUE <- base::data.frame(   # <- Self-contained rows (no external file needed).
+#'   Year                   = base::c(base::rep(2009L, 4L), base::rep(2010L, 4L)),
+#'   `SEAFO Div`            = base::c(base::rep("D0", 4L), base::rep("D1", 4L)),
+#'   species_code           = base::rep("TOP", 8L),
+#'   gear_id_fk             = base::rep("LLS", 8L),
+#'   cat_Is_discard         = base::rep(base::c(FALSE, FALSE, TRUE, TRUE), 2L),
+#'   `Total Catch Weight kg` = base::c(38, 40, 2, 1, 120.5, 80, 0, 3),
+#'   `Total Catch Number`   = base::c(12L, 10L, 1L, 0L, 40L, 25L, 0L, 1L),
+#'   check.names = FALSE
+#' )
 #'
 #' coStats <- SEAFO::data_stats_calc.mean.stats(
 #'   dfIN         = dfCPUE,
@@ -260,9 +269,9 @@
     RCT_TAG_FUNC_ID_121_    <- "data_stats_calc.mean.stats";      # <- Function ID - 1:1 (121) !!!
     RCT_TAG_FUNC_ID_LONG_   <- "SEAFO::DATA_STATS_Calc.Mean.Stats";   # <- Func-ID - LONG !!!
 
-    RCT_INT_CELN_START_ <- 252L;   # <- The Code Editor Line Number (CELN) at which the function
+    RCT_INT_CELN_START_ <- 257L;   # <- The Code Editor Line Number (CELN) at which the function
                                    #    OPENING <normal> brace/bracket "(" is located !!!
-    RCT_INT_CELN_STOP_  <- 840L;   # <- The Code Editor Line Number (CELN) at which the function
+    RCT_INT_CELN_STOP_  <- 845L;   # <- The Code Editor Line Number (CELN) at which the function
                                    #    CLOSING <curly> brace/bracket "}" is located !!!
 
 

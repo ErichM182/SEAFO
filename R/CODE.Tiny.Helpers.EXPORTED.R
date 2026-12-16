@@ -8,7 +8,19 @@
 ###        them here (package-wide) silences those <false positive> NOTEs !!!
 # ### ### ###
 utils::globalVariables(
-  base::c("dfSEAFO_CA", "dfSEAFO_ClosedAreas", "dfSEAFO_EEZv11")
+  base::c("dfSEAFO_CA", "dfSEAFO_ClosedAreas", "dfSEAFO_EEZv11", "dfSEAFO_Fish_Foot_Print_Latest")
+);
+# ### ### ###
+###    NB: the "external" helper constants below are currently staged in the
+###        development sandbox (WIP/00_Helpers/rCodeDEMO.R) rather than shipped
+###        in this package namespace; the execution-flag is set in the demo
+###        script. Registering them here silences the static `R CMD check`
+###        (codetools) "no visible binding" NOTEs for those references !!!
+utils::globalVariables(
+  base::c(
+    "enModeHexAGGR", "lstCodeSPP", "lstGroupBY", "enShowRTE",
+    "FEET_SEAFO_MAP_PP_IS_INIT_RUN"
+  )
 );
 # ### ### ###
 ###    NB: the TWO "Advanced Mode" plots of `data_hcrs_calc.tac.via.v01.hcr()` are compiled
