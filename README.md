@@ -14,12 +14,13 @@ South East Atlantic Fisheries Organisation (SEAFO)</sub>
 [![R](https://img.shields.io/badge/R-%E2%89%A5%204.1.0-276DC3?logo=r&logoColor=white)](https://www.r-project.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Status](https://img.shields.io/badge/Status-Active%20Development-orange)](https://github.com/ErichM182/SEAFO)
-[![Exports](https://img.shields.io/badge/Exports-23%20Objects-blueviolet)](man/)
-[![Docs](https://img.shields.io/badge/Roxygen2-8.1.0-informational)](https://roxygen2.r-lib.org/)
+[![Exports](https://img.shields.io/badge/Exports-27%20Objects-blueviolet)](man/)
+[![Docs](https://img.shields.io/badge/Roxygen2-8.1.2-informational)](https://roxygen2.r-lib.org/)
 
 <br/>
 
-**Latest Release (Production [alpha]): `0.0.7`** &nbsp;•&nbsp; **Active Development (ActDev): `0.0.7.69`**
+**Latest Release (Production [alpha]): `0.0.8` — 16 Dec 2026 @ 13:31:13.158 CAT**<br/>
+**Active Development (ActDev): `0.0.8.03` — 16 Dec 2026 @ 13:31:13.158 CAT**
 
 </div>
 
@@ -52,11 +53,19 @@ Everything is `roxygen2`-documented, and the package currently passes `R CMD che
   `maps` coastline, with a graticule, labelled axes, a 500 km scale bar and an optional legend
   (no tiles, no `leaflet`, no `sf`).
 - **`%??%`** — a null-coalescing operator that also treats zero-length and `NA` values as "missing".
-- **Environment-locked constants** — `RENV_COLOURS`, `RENV_FORMATS`, `RENV_ICONS`, `RENV_FSID`
-  and `RENV_DEVS` are immutable once loaded, so they cannot be clobbered mid-session.
+- **Environment-locked constants** — `RENV_COLOURS`, `RENV_FORMATS`, `RENV_ICONS`, `RENV_FSID`,
+  `RENV_DEVS` and `RENV_UNITS` are immutable once loaded, so they cannot be clobbered mid-session.
 - **Self-describing output** — `SEAFO` functions can report their own function ID, caller and source
   line number (`code_editor.fetch.celn()` + `info.post.func.self.id()`).
 - **Delta-gated versioning** — the version only moves when something in the codebase and/or project tree changed.
+- **Descriptive statistics at a glance** — `data_stats_calc.mean.stats()` summarises a continuous
+  variable by one to five grouping variables and reports n, min/max/range, sum/mean, mode, median,
+  SD, SE, confidence interval and per-group diagnostics.
+- **v01 Harvest Control Rule** — `data_hcrs_calc.tac.via.v01.hcr()` applies the SEAFO v01 HCR to
+  compute the next-year TAC, either from a supplied CPUE slope or from raw catch-and-effort data
+  with `ggplot2` CPUE and HCR plots.
+- **VMS & CPUE map overlays** — `maps_dynamic.add.layer.points.data.vms()` adds VMS tracks with
+  live-linked filters, while `maps_dynamic.add.layer.points.cpue()` adds CPUE points (work in progress).
 
 ---
 
@@ -66,7 +75,7 @@ Everything is `roxygen2`-documented, and the package currently passes `R CMD che
 
 | Requirement | Version | Notes |
 |:--|:--|:--|
-| **R** | `≥ 4.1.0` | Developed and tested on **R 4.6.1** (2026-06-24 ucrt) |
+| **R** | `≥ 4.1.0` | Developed and tested on **R 4.6.2** (2026-10-29 ucrt) |
 | **RStudio** / Positron | any recent | Optional, but recommended for the map viewer pane |
 | **Rtools** | *not required* | `SEAFO` is pure R — there is no `src/` directory to compile |
 
@@ -82,7 +91,7 @@ remotes::install_github("ErichM182/SEAFO")
 # 3) Verify that the 'SEAFO' R Package installed properly ...
 library(SEAFO)
 packageVersion("SEAFO")
-#> [1] '0.0.7'   # <- Production <alpha> Release !!!
+#> [1] '0.0.8.03'   # <- Active Development (ActDev) version !!!
 ```
 
 <details>
@@ -114,7 +123,7 @@ devtools::load_all("path/to/SEAFO")
 devtools::install("path/to/SEAFO")
 
 # From a built source tarball
-install.packages("SEAFO_0.0.7.tar.gz", repos = NULL, type = "source")
+install.packages("SEAFO_0.0.8.03.tar.gz", repos = NULL, type = "source")
 ```
 
 ### 4. Dependencies
@@ -123,14 +132,16 @@ install.packages("SEAFO_0.0.7.tar.gz", repos = NULL, type = "source")
 
 | Package | Tested with | Used for |
 |:--|:--|:--|
-| `beepr` | 2.0 | audible run-time notifications |
+| `beepr` | 2.0.1 | audible run-time notifications |
 | `desc` | 1.4.3 | reading/patching `DESCRIPTION` |
 | `devtools` | 2.5.2 | documentation + `R CMD check` orchestration |
 | `here` | 1.0.2 | project-root-relative file paths |
+| `ggplot2` | 4.0.5 | CPUE and HCR trend plots |
 | `htmlwidgets` | 1.6.4 | `onRender()` callbacks on the Leaflet widget |
 | `jsonlite` | 2.0.0 | JSON parsing |
 | `leaflet` | 2.2.3 | interactive map canvas and controls |
 | `leaflet.providers` | 3.0.0 | ESRI tile-provider definitions |
+| `maps` | 3.4.4 | coastline geometry for static base maps |
 | `sfheaders` | 0.4.5 | data frame → `sf` polygon conversion |
 | `stringr` | 1.6.0 | regular-expression extraction |
 
@@ -168,35 +179,51 @@ coMap <- SEAFO::maps_dynamic.compile.basemap(
 )
 
 coMap                          # renders in the RStudio Viewer pane
+
+### 5. Descriptive Statistics by Group -----------------------------------------
+dfCPUE <- data.frame(
+  Year                    = c(2009L, 2009L, 2010L, 2010L),
+  `SEAFO Div`             = c("D0", "D1", "D0", "D1"),
+  `Total Catch Weight kg` = c(38, 40, 120.5, 80),
+  check.names = FALSE
+)
+
+SEAFO::data_stats_calc.mean.stats(
+  dfIN        = dfCPUE,
+  ssVarY      = "Total Catch Weight kg",
+  ssVarYShort = "Catch_kg",
+  vsGroupVars = "Year"
+)
 ```
 
 > **ℹ️ Base-map data path.** `maps_dynamic.compile.basemap()` reads its layers from
 > `here::here("data", ...)`, so it expects the SEAFO project root (or any project that contains a
-> `data/` folder with the three `.rda` files) to be `here()`'s root. All other functions work from
-> anywhere.
+> `data/` folder with the required `.rda` files) to be `here()`'s root. All other functions work
+> from anywhere.
 
 ---
 
-## 🆕 What's new in `0.0.7`
+## 🆕 What's new in `0.0.8`
 
 | | Change | Detail |
 |:--|:--|:--|
-| 🗺️ **New** | `maps_dynamic.compile.basemap()` | Full Leaflet basemap: tile-provider selection, CA + EEZ + VME-closure overlays, CA area labels (`A`, `A1` … `D1`), measuring tool, scale bar, captioned layer control |
-| ✨ **New** | `maps_static.compile.basemap()` | The same base map as a **static** figure: identical arguments, layers, extent and labels, painted with base R `graphics` over a `maps` coastline, plus graticule, labelled axes, 500 km scale bar and optional legend (no tiles, no `leaflet`, no `sf`) |
-| 📦 **New data** | 3 documented spatial datasets | `dfSEAFO_CA`, `dfSEAFO_ClosedAreas`, `dfSEAFO_EEZv11` — lazily loaded (`xz`-compressed) |
-| 🔁 **Release tooling** | Delta-gated version bumping | `devs.check.code.specs()` now bumps on a **documentation delta** *or* a **code-base delta**, and writes a "Code Base Fingerprint" (md5 over `R/`, `src/`, `data/`, `tests/`, `inst/` and `man/figures/`, plus `README.md`) into the tracker |
-| 🔧 **Refactor** | `sbPatchVers` argument | `devs.patch.libr.vers.number()` can suppress its own increments so the caller decides when to bump |
-| 📚 **Docs** | Complete basemap reference | Title, all 12 parameters, layer-by-layer `@details`, runnable examples |
-| 🧹 **Housekeeping** | Clean CRAN result | Imports pruned (`here` added, `leafem`/`usethis` removed); `utils::globalVariables()` registered for lazily `load()`ed data; Leaflet measure tool now uses the **valid** locale key `"en"` (the previous `"na"` was silently ignored by the plugin) |
+| 🐟 **New** | `data_hcrs_calc.tac.via.v01.hcr()` | SEAFO v01 Harvest Control Rule TAC calculator — basic slope mode and advanced CPUE-series mode with `ggplot2` CPUE & HCR plots |
+| 📊 **New** | `data_stats_calc.mean.stats()` | One-row-per-group descriptive statistics (n, min/max/range, sum/mean, mode, median, SD, SE, CI) with per-group diagnostics |
+| 🛰️ **New** | `maps_dynamic.add.layer.points.data.vms()` | Canvas-rendered VMS points overlay with live-linked Year, Month, Vessel State, Flag and Vessel ID controls |
+| 🗺️ **New** | `maps_dynamic.add.layer.points.cpue()` | CPUE / GPS points and optional hex-bin overlay on a compiled Leaflet base map (work in progress) |
+| 📦 **New data** | 3 documented datasets | `dfSEAFO_Fish_Foot_Print_Latest`, `dfSEAFO_GPS_CPUE` and `dfSEAFO_GPS_VMS` (see Datasets below) |
+| 🔢 **New constants** | `RENV_UNITS` | Environment-locked SI weight, length and fishing-gear unit labels |
+| 📚 **Docs** | Clean CRAN checks | Dataset documentation for all six `data/` assets; self-contained examples (no external CSV path needed) and `utils::globalVariables()` registrations |
+| 🧹 **Housekeeping** | Tidy workflow | `README` release metadata now records the release date-time; package documentation aligned with `roxygen2` 8.1.2 |
 
 ### Recent commits
 
 ```
-5d69972  TWEAKS   -> SEAFO BaseMap Data Declarations
-41bdd2e  PROGRESS -> SEAFO BaseMap COMPLETED
-207cd09  PROGRESS -> SEAFO BaseMap v01 COMPLETED
-2210d95  CHANGED  -> Versioning Bump System
-6cb3f13  CLEAN UP -> Code base (multiple funcs)
+106450e  DR-v0.0.8.03 -> Meh ... let's stick with GIT for now !!!
+43fb587  DR-v0.0.7.99 -> Continue work under JuJutsu !!!
+a10d9a9  DR-v0.0.7.98 -> Getting aquainted with JuJutsu !!!
+b0a34e1  DR-v0.0.7.97 -> JuJutsu INTEGRATION SUCCESS !!!
+1678c49  DR-v0.0.7.94 -> DATA_STATS_Calc.Mean.Stats() - Turing COMPLETE !!!
 ```
 
 ---
@@ -207,8 +234,8 @@ coMap                          # renders in the RStudio Viewer pane
 
 | Level | Format | Example | Meaning |
 |:--|:--|:--|:--|
-| **Production** | `0.0.X` | `0.0.7` | public release cut |
-| **Active development** | `0.0.X.YY` | `0.0.7.00` | increments `.01`, `.02`, … per accepted change |
+| **Production** | `0.0.X` | `0.0.8` | public release cut |
+| **Active development** | `0.0.X.YY` | `0.0.8.03` | increments `.01`, `.02`, … per accepted change |
 
 Both `DESCRIPTION` and the tracker are only written **when something actually changed**:
 
@@ -229,6 +256,15 @@ A run with no delta is a true no-op — no version churn, no tracker rewrite.
 |:--|:--|
 | `maps_dynamic.compile.basemap()` | Compile an interactive SEAFO Leaflet base map (CA, EEZ, VME closures, labels, controls) |
 | `maps_static.compile.basemap()` | Compile the same SEAFO base map as a static figure - base R `graphics`, `maps` coastline, graticule, 500 km scale bar, optional legend |
+| `maps_dynamic.add.layer.points.cpue()` | Add CPUE / GPS points and optional hex bins to a compiled Leaflet map (work in progress) |
+| `maps_dynamic.add.layer.points.data.vms()` | Add VMS position fixes to a compiled Leaflet map through a canvas overlay with live-linked controls |
+
+### 🐟 DATA — fisheries data & statistics
+
+| Function | Description |
+|:--|:--|
+| `data_hcrs_calc.tac.via.v01.hcr()` | Apply the SEAFO v01 Harvest Control Rule to compute the next-year TAC, with optional CPUE trend / HCR plots |
+| `data_stats_calc.mean.stats()` | Compile grouped descriptive statistics (n, min/max/range, sum/mean, mode, median, SD, SE, CI) with diagnostics |
 
 ### 🧰 CODE — code & file helpers
 
@@ -269,6 +305,7 @@ A run with no delta is a true no-op — no version churn, no tracker rewrite.
 | `RENV_ICONS` | Console icon/decoration glyphs |
 | `RENV_FSID` | Function Self-ID argument tags (`F_ARGS_*`, `CONSTS_*`) |
 | `RENV_DEVS` | Development paths, file locations and date/time log formats (`FORMAT_TIME_DEV_LOG_*`) |
+| `RENV_UNITS` | SI weight, length and fishing-gear unit labels |
 
 ---
 
@@ -279,8 +316,13 @@ A run with no delta is a true no-op — no version churn, no tracker rewrite.
 | `dfSEAFO_CA` | SEAFO Convention Area polygons (WGS84 / EPSG:4326) |
 | `dfSEAFO_ClosedAreas` | SEAFO VME closures / closed areas polygons (WGS84) |
 | `dfSEAFO_EEZv11` | African Exclusive Economic Zones, MarineRegions EEZ v11 (2019), WGS84 |
+| `dfSEAFO_Fish_Foot_Print_Latest` | SEAFO fishing footprint spatial boundaries (bottom fishing areas, all gears and longline only; 120 × 14 `data.frame`, WGS84) |
+| `dfSEAFO_GPS_CPUE` | Set-by-set georeferenced catch-effort (CPUE / GPS) records from the SEAFO Convention Area (8,785 × 16 `data.frame`) |
+| `dfSEAFO_GPS_VMS` | Anonymised Vessel Monitoring System (VMS) position records from the SEAFO Convention Area (3,981 × 15 `data.frame`) |
 
-All three are `LazyData: true` and `xz`-compressed; they load on first access.
+All six datasets are documented in `R/data.R` and declared under `data/`. The `.rda` datasets are
+lazily loaded (`LazyData: true`, `xz`-compressed) and load on first access; the CPUE and VMS
+records are shipped as `.csv` tables.
 
 ```r
 data(dfSEAFO_CA)          # or simply reference it after library(SEAFO)
@@ -292,15 +334,16 @@ data(dfSEAFO_CA)          # or simply reference it after library(SEAFO)
 
 ```
 SEAFO/
-├── R/                      # 21 roxygen-documented source files
+├── R/                      # 27 roxygen-documented source files
 │   ├── CODE*.R             #   code & file helpers
+│   ├── DATA_*.R            #   fisheries data & statistics functions
 │   ├── DEVS.*.R            #   development & release tooling
 │   ├── INFO.*.R            #   standardised console notifications
 │   ├── MAPS_*.R            #   mapping functions
 │   ├── RENV_*.R            #   environment-locked constant lists
 │   └── data.R              #   dataset documentation
-├── data/                   # 3 lazily-loaded spatial datasets (.rda)
-├── man/                    # 24 help pages (generated by roxygen2)
+├── data/                   # 4 .rda spatial/geometry datasets + CPUE & VMS .csv tables
+├── man/                    # 33 help pages (generated by roxygen2)
 │   └── figures/logo.png    #   package logo (README header image)
 ├── WIP/                    # development staging, tracker & workflow rules
 │   ├── 00_ACT_DEV_TRCKR.txt
@@ -336,7 +379,8 @@ Conventions used throughout the source:
 
 ## 🗺️ Roadmap
 
-- 🐟 Fishing-footprint (VMS) overlay — `sbShowFishFootPrint` is already plumbed through and reserved.
+- 🐟 Finish the CPUE overlay — remaining reserved arguments and save path in
+  `maps_dynamic.add.layer.points.cpue()`.
 - 🧭 Layer-control ordering and a naming pass over the `sbHideWCL` switch.
 - 🧪 `testthat` suite under `tests/testthat/` (the fingerprint already tracks that tree).
 - 📦 Possible CRAN submission.
@@ -350,7 +394,7 @@ Conventions used throughout the source:
   title  = {SEAFO: SEAFO Scientific Committee R Package},
   author = {MALETZKY, Erich},
   year   = {2026},
-  note   = {R package version 0.0.7},
+  note   = {R package version 0.0.8},
   url    = {https://github.com/ErichM182/SEAFO}
 }
 ```

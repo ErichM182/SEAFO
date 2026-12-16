@@ -125,6 +125,27 @@
 #'                    specifies the label of the Y axis on both plots (default: `"Catch (t)"`).
 #' @param ssLabelAxisX ([character]) a String or Text (i.e. [character] [vector]) value that
 #'                    specifies the label of the X axis on both plots (default: `"Years"`).
+#' @param snLimFlucPercTAC ([numeric]) a Numeric value that specifies the percentage limit
+#'                        (i.e. fluctuation cap) applied to the year-on-year change in TAC.
+#'                        The cap value is `(snLimFlucPercTAC / 100) * snCurrTAC`; when the
+#'                        uncapped HCR output exceeds it the reported TAC is capped to
+#'                        `snCurrTAC * (1 +/- snLimFlucPercTAC / 100)` (default: `5`).
+#' @param enUnitsCatch ([character]) a Character label from [SEAFO::RENV_UNITS] that specifies
+#'                     the catch/TAC unit written in the console notes, the `TAC_UNITS`
+#'                     result and the CPUE column name (default:
+#'                     `SEAFO::RENV_UNITS$KILOGRAM`, i.e. `"kg"`).
+#' @param enUnitsEffort ([character]) a Character label from [SEAFO::RENV_UNITS] that specifies
+#'                      the effort unit used in the CPUE column name
+#'                      (`CPUE_<enUnitsCatch>.<enUnitsEffort>`) (default:
+#'                      `SEAFO::RENV_UNITS$FG_TYPE_POT`, i.e. `"pot"`).
+#' @param snCurrYear ([numeric]) a Numeric value that specifies the current (input) fishing year
+#'                   (`TACy`) used in the console notes and to build the year-indexed result
+#'                   names (`TAC_<snCurrYear>` and `TAC_<snCurrYear + 1>_UNCAPPED/_CAPPED`)
+#'                   (default: `2026`).
+#' @param ... Fall-through (i.e. "DotsArgs") arguments passed on to the internal `SEAFO`
+#'            helpers and nested notifications (e.g. `sbRunSelfID` for
+#'            [SEAFO::info.post.func.self.id()] and display options for
+#'            [SEAFO::info.post.note()]).
 #'
 #'
 #' @returns
@@ -210,9 +231,9 @@
     RCT_TAG_FUNC_ID_121_    <- "data_hcrs_calc.tac.via.v01.hcr";  # <- Function ID - 1:1 (121) !!!
     RCT_TAG_FUNC_ID_LONG_   <- "SEAFO::DATA_HCRs_Calc.TAC.Via.v01.HCR";   # <- Func-ID - LONG !!!
 
-    RCT_INT_CELN_START_ <- 195L;   # <- The Code Editor Line Number (CELN) at which the function
+    RCT_INT_CELN_START_ <- 216L;   # <- The Code Editor Line Number (CELN) at which the function
                                    #    OPENING <normal> brace/bracket "(" is located !!!
-    RCT_INT_CELN_STOP_  <- 697L;   # <- The Code Editor Line Number (CELN) at which the function
+    RCT_INT_CELN_STOP_  <- 628L;   # <- The Code Editor Line Number (CELN) at which the function
                                    #    CLOSING <curly> brace/bracket "}" is located !!!
 
 

@@ -77,10 +77,36 @@ specifies the label of the Y axis on both plots (default: \code{"Catch (t)"}).}
 \item{ssLabelAxisX}{(\link{character}) a String or Text (i.e. \link{character} \link{vector}) value that
 specifies the label of the X axis on both plots (default: \code{"Years"}).}
 
+\item{snLimFlucPercTAC}{(\link{numeric}) a Numeric value that specifies the percentage limit
+(i.e. fluctuation cap) applied to the year-on-year change in TAC.
+The cap value is \code{(snLimFlucPercTAC / 100) * snCurrTAC}; when the
+uncapped HCR output exceeds it the reported TAC is capped to
+\verb{snCurrTAC * (1 +/- snLimFlucPercTAC / 100)} (default: \code{5}).}
+
+\item{enUnitsCatch}{(\link{character}) a Character label from \link{RENV_UNITS} that specifies
+the catch/TAC unit written in the console notes, the \code{TAC_UNITS}
+result and the CPUE column name (default:
+\code{SEAFO::RENV_UNITS$KILOGRAM}, i.e. \code{"kg"}).}
+
+\item{enUnitsEffort}{(\link{character}) a Character label from \link{RENV_UNITS} that specifies
+the effort unit used in the CPUE column name
+(\verb{CPUE_<enUnitsCatch>.<enUnitsEffort>}) (default:
+\code{SEAFO::RENV_UNITS$FG_TYPE_POT}, i.e. \code{"pot"}).}
+
 \item{vsPlotTitles}{(\link{character}) a Text (i.e. \link{character} \link{vector}) value that specifies the
 titles of the CPUE Plot (\code{vsPlotTitles[1]}) and the HCR Plot
 (\code{vsPlotTitles[2]}). A single value is used to derive both titles (default:
 \code{c("Plot01", "Plot02")}).}
+
+\item{snCurrYear}{(\link{numeric}) a Numeric value that specifies the current (input) fishing year
+(\code{TACy}) used in the console notes and to build the year-indexed result
+names (\verb{TAC_<snCurrYear>} and \verb{TAC_<snCurrYear + 1>_UNCAPPED/_CAPPED})
+(default: \code{2026}).}
+
+\item{...}{Fall-through (i.e. "DotsArgs") arguments passed on to the internal \code{SEAFO}
+helpers and nested notifications (e.g. \code{sbRunSelfID} for
+\code{\link[=info.post.func.self.id]{info.post.func.self.id()}} and display options for
+\code{\link[=info.post.note]{info.post.note()}}).}
 }
 \value{
 A named \link{list} (returned visibly) holding the complete v01 HCR computation:
