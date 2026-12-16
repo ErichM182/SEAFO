@@ -7,47 +7,47 @@
 -> LAST CODE PUSH (Code-Check and/or Code-Commit) INFORMATION (NB Stats) ...
 > R-Library (Project ID): `SEAFO` 
 > Code Push TYPE  ==>  DEVELOPMENT (act-dev) Release
-> Code Push TIME  ==>  04 Dec 2026 @ 15:30:54.788 CAT
+> Code Push TIME  ==>  16 Dec 2026 @ 10:54:31.778 CAT
 > Code Push PRODUCTION VERSION #  ==>  0.0.7     (prod-release)
-> Code Push ACTIVE-DEV VERSION #  ==>  0.0.7.97  (devs-release)
-> Code Base FINGERPRINT  ==>  c55e2685e8426f9312075a9eef4aa6aa   (md5: pkg assets + docs assets)
+> Code Push ACTIVE-DEV VERSION #  ==>  0.0.7.98  (devs-release)
+> Code Base FINGERPRINT  ==>  48e353c78f6cb4da4fa2d1b7a21560cb   (md5: pkg assets + docs assets)
 
 
 
 -> R SOFTWARE: Specifics on `R-core` [as PROG-LANG for R Library Development] ... 
-> R version 4.6.1 (2026-06-24 ucrt)
-> Nickname  ==>  "Happy Hop" !!!
+> R version 4.6.2 (2026-10-29 ucrt)
+> Nickname  ==>  "Diversified Portfolio" !!!
 
 
 
 -> CODE SUPPORT: 3rd Party R Packages used (as DEV-TOOLS) during development [ n: 2 ] ...
 > devtools  ==>  v2.5.2
-> roxygen2  ==>  v8.1.0
+> roxygen2  ==>  v8.1.2
 
 
 
 -> LAST CHANGES: The last updated files from the `SEAFO` R-Library Project [ n: 7 ] ...
-> 2026.12.04 @ 15:30:39  ==>  SEAFO::DATA_STATS_Calc.Mean.Stats.R
-> 2026.12.04 @ 08:13:48  ==>  SEAFO::DATA_HCRs_Calc.TAC.Via.V01.HCR.R
-> 2026.12.01 @ 18:06:17  ==>  SEAFO::RENV_UNITS.R
-> 2026.11.29 @ 18:02:53  ==>  SEAFO::CODE.Tiny.Helpers.EXPORTED.R
-> 2026.11.26 @ 11:26:06  ==>  SEAFO::MAPS_DYNAMIC.Add.Layer.Points.Data.CPUE.R
-> 2026.11.26 @ 06:55:32  ==>  SEAFO::MAPS_DYNAMIC.Add.Layer.Points.Data.VMS.R
-> 2026.11.26 @ 00:48:05  ==>  SEAFO::MAPS_STATIC.Compile.Basemap.R
+> 2026.12.15 @ 16:54:47  ==>  SEAFO::data.R
+> 2026.12.15 @ 16:54:47  ==>  SEAFO::RENV_UNITS.R
+> 2026.12.15 @ 16:54:47  ==>  SEAFO::RENV_FSID.R
+> 2026.12.15 @ 16:54:47  ==>  SEAFO::RENV_ICONS.R
+> 2026.12.15 @ 16:54:47  ==>  SEAFO::MAPS_DYNAMIC.Compile.Basemap.R
+> 2026.12.15 @ 16:54:47  ==>  SEAFO::MAPS_STATIC.Compile.Basemap.R
+> 2026.12.15 @ 16:54:47  ==>  SEAFO::RENV_COLOURS.R
 
 
 
 -> DEPENDENCIES: 3rd Party R Packages used (as DEPs) in this R-Library Project [ n: 12 ] ...
-> beepr v2.0
+> beepr v2.0.1
 > desc v1.4.3
 > devtools v2.5.2
 > here v1.0.2
-> ggplot2 v4.0.3
+> ggplot2 v4.0.5
 > htmlwidgets v1.6.4
 > jsonlite v2.0.0
 > leaflet v2.2.3
 > leaflet.providers v3.0.0
-> maps v3.4.3
+> maps v3.4.4
 > sfheaders v0.4.5
 > stringr v1.6.0
 
